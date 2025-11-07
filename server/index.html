@@ -1,0 +1,3784 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FB Ads Dashboard v4.2 - Fixed UI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  
+  <!-- Facebook SDK -->
+  <script>
+    var facebookSDKReady = false;
+    var facebookAppId = null;
+    
+    window.fbAsyncInit = function() {
+      // FB SDK is loaded, but we'll init it later with actual App ID
+      facebookSDKReady = true;
+      console.log('Facebook SDK loaded');
+    };
+    
+    (function(d, s, id) {
+      var js, fjs = d.getElementsByTagName(s)[0];
+      if (d.getElementById(id)) return;
+      js = d.createElement(s); js.id = id;
+      js.src = "https://connect.facebook.net/en_US/sdk.js";
+      js.async = true;
+      js.defer = true;
+      fjs.parentNode.insertBefore(js, fjs);
+    }(document, 'script', 'facebook-jssdk'));
+    
+    // Helper function to wait for FB SDK to be ready
+    function waitForFB(callback) {
+      if (window.FB && facebookSDKReady) {
+        callback();
+      } else {
+        setTimeout(function() {
+          waitForFB(callback);
+        }, 100);
+      }
+    }
+    
+    // Helper function to init FB with App ID
+    function initFacebookSDK(appId) {
+      if (!window.FB) {
+        throw new Error('Facebook SDK not loaded. Please refresh the page.');
+      }
+      
+      // Check if already initialized with this App ID
+      if (facebookAppId === appId) {
+        // Already initialized with this App ID
+        return Promise.resolve();
+      }
+      
+      return new Promise(function(resolve, reject) {
+        try {
+          // Check if FB is already initialized
+          if (window.FB && typeof window.FB.init === 'function') {
+            // Re-init with new App ID
+            window.FB.init({
+              appId: appId,
+              cookie: true,
+              xfbml: true,
+              version: 'v22.0'
+            });
+            
+            facebookAppId = appId;
+            console.log('Facebook SDK initialized with App ID:', appId);
+            
+            // Wait a bit to ensure init is complete
+            setTimeout(function() {
+              resolve();
+            }, 100);
+          } else {
+            reject(new Error('Facebook SDK not ready'));
+          }
+        } catch (error) {
+          reject(error);
+        }
+      });
+    }
+  </script>
+  
+  <style>
+:root {
+  --primary: #6C5DD3;
+  --primary-light: #8B7AE6;
+  --primary-dark: #5A4BC4;
+  --accent: #4FB7DD;
+  --accent-green: #0BCE83;
+  --accent-red: #FF6B6B;
+  --accent-yellow: #FFD93D;
+  --accent-orange: #FF9F43;
+  
+  --bg-primary: #0A0A0C;
+  --bg-secondary: #141418;
+  --bg-tertiary: #1A1A1E;
+  --bg-card: #16161A;
+  --bg-hover: #1F1F24;
+  
+  --text-primary: #FFFFFF;
+  --text-secondary: #A0A0AB;
+  --text-muted: #6C6C7C;
+  
+  --border: #242429;
+  --border-light: #2D2D35;
+  
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 8px 24px rgba(108, 93, 211, 0.3);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', -apple-system, sans-serif;
+  background: #0B0B0F;
+  color: #FFFFFF;
+  line-height: 1.6;
+}
+
+/* Thai font for Thai text */
+body[lang="th"], .thai-text, select, button, input {
+  font-family: 'Kanit', 'Inter', sans-serif;
+}
+
+/* Header */
+header {
+  position: sticky;
+  top: 0;
+  background: rgba(20, 20, 24, 0.95);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 100;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+.header-title { 
+  font-size: 20px; 
+  font-weight: 700; 
+  color: #FFFFFF;
+  font-family: 'Inter', sans-serif;
+}
+
+.theme-toggle {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  padding: 8px 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #A0A0AB;
+  transition: all 0.2s;
+}
+
+.theme-toggle:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: #6C5DD3;
+  color: #FFFFFF;
+}
+
+/* Toolbar */
+.toolbar {
+  background: rgba(20, 20, 24, 0.8);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  padding: 16px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+select, input[type="date"] {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+select:hover, input[type="date"]:hover {
+  border-color: rgba(108,93,211,0.5);
+  background: rgba(255,255,255,0.08);
+}
+
+select:focus, input[type="date"]:focus {
+  outline: none;
+  border-color: #6C5DD3;
+  box-shadow: 0 0 0 3px rgba(108,93,211,0.2);
+}
+
+button {
+  background: linear-gradient(135deg, #6C5DD3 0%, #5A4BC4 100%);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 4px 12px rgba(108, 93, 211, 0.35);
+}
+
+button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(108, 93, 211, 0.5);
+}
+
+button:active { transform: translateY(0); }
+
+.btn-secondary {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: none;
+}
+
+.btn-secondary:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: #6C5DD3;
+  box-shadow: 0 4px 12px rgba(108, 93, 211, 0.2);
+}
+
+.toolbar-divider { width: 1px; height: 30px; background: rgba(255,255,255,0.1); }
+
+/* Tabs */
+.tabs {
+  background: rgba(20, 20, 24, 0.6);
+  padding: 0 24px;
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+
+.tab {
+  background: transparent;
+  color: #7C7C8A;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: none;
+}
+
+.tab:hover { color: #FFFFFF; transform: none; }
+.tab.active { color: #6C5DD3; border-bottom-color: #6C5DD3; }
+
+/* Sections */
+.section { display: none; padding: 24px; }
+.section.active { display: block; }
+
+/* Summary Cards */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+/* KPI Card - เส้นขอบแสดงตลอด ไม่ใช่แค่ hover */
+.kpi {
+  background: linear-gradient(135deg, rgba(108,93,211,0.08) 0%, rgba(15,15,20,0.9) 100%);
+  border-radius: 16px;
+  padding: 28px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+/* Default - No colored border */
+.kpi::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  padding: 1.5px;
+  background: transparent;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+}
+
+/* 6 Border Colors - แสดงตลอด opacity: 1 */
+.kpi[data-color="purple-blue"]::before {
+  background: linear-gradient(135deg, #6C5DD3 0%, #4FB7DD 100%);
+  opacity: 1;
+}
+
+.kpi[data-color="green"]::before {
+  background: linear-gradient(135deg, #0BCE83 0%, #00D4AA 100%);
+  opacity: 1;
+}
+
+.kpi[data-color="orange"]::before {
+  background: linear-gradient(135deg, #FF9F43 0%, #FFB74D 100%);
+  opacity: 1;
+}
+
+.kpi[data-color="red"]::before {
+  background: linear-gradient(135deg, #FF6B6B 0%, #FF8787 100%);
+  opacity: 1;
+}
+
+.kpi[data-color="cyan"]::before {
+  background: linear-gradient(135deg, #4FB7DD 0%, #00D4FF 100%);
+  opacity: 1;
+}
+
+.kpi[data-color="yellow"]::before {
+  background: linear-gradient(135deg, #FFD93D 0%, #FFE066 100%);
+  opacity: 1;
+}
+
+.kpi:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 12px 32px rgba(108, 93, 211, 0.4);
+}
+
+.kpi::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  right: -50%;
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(circle, rgba(108,93,211,0.12) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.kpi .label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: #7C7C8A;
+  margin-bottom: 12px;
+  position: relative;
+  z-index: 1;
+  font-family: 'Inter', sans-serif;
+}
+
+.kpi .value {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #FFFFFF;
+  position: relative;
+  z-index: 1;
+  line-height: 1.15;
+  font-family: 'Inter', sans-serif;
+}
+
+/* Chart Card - Modern Style */
+.chart-card {
+  background: linear-gradient(135deg, rgba(30,32,38,0.95) 0%, rgba(20,22,28,0.95) 100%);
+  border-radius: 20px;
+  padding: 28px;
+  position: relative;
+  margin-bottom: 24px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+.chart-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(108,93,211,0.2) 0%, rgba(79,183,221,0.2) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.3;
+}
+
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+#chart { 
+  position: relative; 
+  z-index: 1; 
+  max-height: 400px;
+}
+
+/* Ads Grid */
+.ads-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 16px;
+}
+
+.ad-card {
+  background: linear-gradient(135deg, rgba(108,93,211,0.06) 0%, rgba(15,15,20,0.9) 100%);
+  border-radius: 16px;
+  overflow: hidden;
+  position: relative;
+  transition: all 0.3s;
+}
+
+.ad-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  padding: 1.5px;
+  background: linear-gradient(135deg, rgba(108,93,211,0.25) 0%, rgba(79,183,221,0.25) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.3;
+}
+
+.ad-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 32px rgba(108, 93, 211, 0.3);
+}
+
+.ad-card:hover::before { opacity: 1; }
+
+.ad-image-container {
+  width: 100%;
+  height: 0;
+  padding-bottom: 100%;
+  background: linear-gradient(135deg, #1A1A24 0%, #0F0F14 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.ad-info { padding: 20px; position: relative; z-index: 1; }
+
+.ad-info h4 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #FFFFFF;
+  margin-bottom: 8px;
+}
+
+.ad-info p {
+  font-size: 13px;
+  color: #7C7C8A;
+  margin: 4px 0;
+}
+
+.ad-info p .label {
+  font-weight: 700;
+  color: #6C6C7C;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.8px;
+}
+
+/* Ad Status Badge */
+.ad-status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.ad-status-badge.status-active {
+  background: linear-gradient(135deg, rgba(11, 206, 131, 0.2), rgba(0, 212, 170, 0.2));
+  color: #0BCE83;
+  border: 1px solid rgba(11, 206, 131, 0.4);
+}
+
+.ad-status-badge.status-paused {
+  background: linear-gradient(135deg, rgba(255, 217, 61, 0.2), rgba(255, 224, 102, 0.2));
+  color: #FFD93D;
+  border: 1px solid rgba(255, 217, 61, 0.4);
+}
+
+.ad-status-badge.status-disabled {
+  background: linear-gradient(135deg, rgba(255, 107, 107, 0.2), rgba(255, 135, 135, 0.2));
+  color: #FF6B6B;
+  border: 1px solid rgba(255, 107, 107, 0.4);
+}
+
+.ad-status-badge.status-archived {
+  background: linear-gradient(135deg, rgba(160, 160, 171, 0.2), rgba(140, 140, 151, 0.2));
+  color: #A0A0AB;
+  border: 1px solid rgba(160, 160, 171, 0.4);
+}
+
+.ad-status-badge.status-unknown {
+  background: linear-gradient(135deg, rgba(160, 160, 171, 0.15), rgba(120, 120, 131, 0.15));
+  color: #7C7C8A;
+  border: 1px solid rgba(160, 160, 171, 0.3);
+}
+
+.ad-info .metrics {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+
+.metrics-grid-ad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+/* Ad Metric Cards - เส้นขอบแสดงตลอด */
+.ad-metric-card {
+  background: linear-gradient(135deg, rgba(108,93,211,0.08) 0%, rgba(15,15,20,0.6) 100%);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 10px;
+  padding: 14px;
+  position: relative;
+  transition: all 0.2s;
+  overflow: hidden;
+}
+
+/* Left border - แสดงตลอด opacity: 1 */
+.ad-metric-card[data-color="purple-blue"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 10px 0 0 10px;
+  background: linear-gradient(180deg, #6C5DD3, #4FB7DD);
+  opacity: 1;
+}
+
+.ad-metric-card[data-color="green"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 10px 0 0 10px;
+  background: linear-gradient(180deg, #0BCE83, #00D4AA);
+  opacity: 1;
+}
+
+.ad-metric-card[data-color="orange"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 10px 0 0 10px;
+  background: linear-gradient(180deg, #FF9F43, #FFB74D);
+  opacity: 1;
+}
+
+.ad-metric-card[data-color="red"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 10px 0 0 10px;
+  background: linear-gradient(180deg, #FF6B6B, #FF8787);
+  opacity: 1;
+}
+
+.ad-metric-card[data-color="cyan"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 10px 0 0 10px;
+  background: linear-gradient(180deg, #4FB7DD, #00D4FF);
+  opacity: 1;
+}
+
+.ad-metric-card[data-color="yellow"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 10px 0 0 10px;
+  background: linear-gradient(180deg, #FFD93D, #FFE066);
+  opacity: 1;
+}
+
+.ad-metric-card:hover {
+  border-color: rgba(108,93,211,0.3);
+  transform: translateX(2px);
+}
+
+.ad-metric-card .label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #7C7C8A;
+  margin-bottom: 6px;
+  position: relative;
+  z-index: 1;
+  font-family: 'Inter', sans-serif;
+}
+
+.ad-metric-card .value {
+  font-size: 16px;
+  font-weight: 900;
+  color: #FFFFFF;
+  letter-spacing: 1px;
+  position: relative;
+  z-index: 1;
+  font-family: 'Inter', sans-serif;
+  line-height: 1.2;
+}
+
+.open-btn {
+  display: block;
+  width: 100%;
+  background: linear-gradient(135deg, #6C5DD3 0%, #5A4BC4 100%);
+  color: white;
+  text-decoration: none;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 12px;
+  text-align: center;
+  transition: all 0.2s;
+  box-shadow: 0 4px 12px rgba(108, 93, 211, 0.35);
+}
+
+.open-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(108, 93, 211, 0.5);
+}
+
+/* Audience Tables */
+.aud-card {
+  background: linear-gradient(135deg, rgba(108,93,211,0.06) 0%, rgba(15,15,20,0.9) 100%);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 24px;
+  overflow: visible;
+  position: relative;
+}
+
+.aud-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  padding: 1.5px;
+  background: linear-gradient(135deg, rgba(108,93,211,0.25) 0%, rgba(79,183,221,0.25) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.3;
+}
+
+.aud-card h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #FFFFFF;
+  margin-bottom: 16px;
+  position: relative;
+  z-index: 1;
+}
+
+.aud-card .table-wrapper {
+  max-height: 500px;
+  overflow-y: auto;
+  overflow-x: auto;
+  border-radius: 8px;
+  position: relative;
+  z-index: 1;
+}
+
+.aud-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  position: relative;
+  z-index: 1;
+}
+
+.aud-card th, .aud-card td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+
+.aud-card th {
+  background: rgba(255,255,255,0.03);
+  font-weight: 700;
+  color: #7C7C8A;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  position: relative;
+  user-select: none;
+}
+
+.aud-card th.sortable {
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.aud-card th.sortable:hover {
+  background: rgba(108,93,211,0.15);
+  color: #FFFFFF;
+}
+
+.aud-card th.sortable::after {
+  content: ' ↕';
+  opacity: 0.5;
+  font-size: 10px;
+  margin-left: 4px;
+}
+
+.aud-card th.sort-asc::after {
+  content: ' ↑';
+  opacity: 1;
+  color: #6C5DD3;
+}
+
+.aud-card th.sort-desc::after {
+  content: ' ↓';
+  opacity: 1;
+  color: #6C5DD3;
+}
+
+.aud-card td { color: #FFFFFF; font-weight: 600; }
+
+.aud-card tr:hover td { background: rgba(108,93,211,0.08); }
+
+/* Modal - Fixed overflow issue */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(11, 11, 15, 0.85);
+  backdrop-filter: blur(20px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal-content {
+  background: linear-gradient(135deg, rgba(20,20,24,0.98) 0%, rgba(15,15,20,0.98) 100%);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px;
+  padding: 32px;
+  width: 100%;
+  max-width: 900px;
+  max-height: 85vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+  position: relative;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+
+.modal-header h3 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.close-btn {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: #7C7C8A;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-weight: 400;
+  padding: 0;
+  box-shadow: none;
+}
+
+.close-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: #FFFFFF;
+  border-color: #6C5DD3;
+  transform: none;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+  position: relative;
+}
+
+.metric-item {
+  background: linear-gradient(135deg, rgba(108,93,211,0.06) 0%, rgba(15,15,20,0.8) 100%);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.metric-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, #6C5DD3, #4FB7DD);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.metric-item:hover {
+  background: linear-gradient(135deg, rgba(108,93,211,0.12) 0%, rgba(31,31,36,0.95) 100%);
+  border-color: rgba(108,93,211,0.4);
+  transform: translateX(6px);
+}
+
+.metric-item:hover::before { opacity: 1; }
+
+.metric-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  accent-color: #6C5DD3;
+}
+
+.metric-item label {
+  flex: 1;
+  font-size: 14px;
+  color: #FFFFFF;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Color Dropdown - Fixed z-index and position */
+.color-dropdown { 
+  position: relative;
+  z-index: 100000;
+  isolation: isolate;
+}
+
+.color-dropdown-trigger {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 2px solid rgba(255,255,255,0.2);
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: rgba(255,255,255,0.5);
+  background: rgba(255,255,255,0.05);
+}
+
+.color-dropdown-trigger[data-color="purple-blue"] {
+  background: linear-gradient(135deg, #6C5DD3, #4FB7DD);
+  border-color: #6C5DD3;
+  color: white;
+}
+
+.color-dropdown-trigger[data-color="green"] {
+  background: linear-gradient(135deg, #0BCE83, #00D4AA);
+  border-color: #0BCE83;
+  color: white;
+}
+
+.color-dropdown-trigger[data-color="orange"] {
+  background: linear-gradient(135deg, #FF9F43, #FFB74D);
+  border-color: #FF9F43;
+  color: white;
+}
+
+.color-dropdown-trigger[data-color="red"] {
+  background: linear-gradient(135deg, #FF6B6B, #FF8787);
+  border-color: #FF6B6B;
+  color: white;
+}
+
+.color-dropdown-trigger[data-color="cyan"] {
+  background: linear-gradient(135deg, #4FB7DD, #00D4FF);
+  border-color: #4FB7DD;
+  color: white;
+}
+
+.color-dropdown-trigger[data-color="yellow"] {
+  background: linear-gradient(135deg, #FFD93D, #FFE066);
+  border-color: #FFD93D;
+  color: white;
+}
+
+.color-dropdown-trigger:hover {
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(108, 93, 211, 0.5);
+}
+
+/* Fixed dropdown positioning */
+.color-dropdown-menu {
+  position: absolute;
+  background: rgba(20, 20, 24, 0.98);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 12px;
+  padding: 12px;
+  display: none;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  z-index: 100001;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(20px);
+  min-width: 150px;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.color-dropdown-menu.show { display: grid; }
+
+.color-option {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.color-option:hover {
+  transform: scale(1.15);
+  box-shadow: 0 4px 12px rgba(108, 93, 211, 0.6);
+}
+
+.color-option.selected {
+  border-color: white;
+  box-shadow: 0 0 0 2px rgba(255,255,255,0.3);
+}
+
+.color-option.selected::after {
+  content: '✓';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: white;
+  font-weight: bold;
+  font-size: 18px;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+}
+
+.color-option[data-color="purple-blue"] {
+  background: linear-gradient(135deg, #6C5DD3, #4FB7DD);
+}
+
+.color-option[data-color="green"] {
+  background: linear-gradient(135deg, #0BCE83, #00D4AA);
+}
+
+.color-option[data-color="orange"] {
+  background: linear-gradient(135deg, #FF9F43, #FFB74D);
+}
+
+.color-option[data-color="red"] {
+  background: linear-gradient(135deg, #FF6B6B, #FF8787);
+}
+
+.color-option[data-color="cyan"] {
+  background: linear-gradient(135deg, #4FB7DD, #00D4FF);
+}
+
+.color-option[data-color="yellow"] {
+  background: linear-gradient(135deg, #FFD93D, #FFE066);
+}
+
+.color-option[data-color="none"] {
+  background: rgba(255,255,255,0.05);
+  border: 1px dashed rgba(255,255,255,0.3);
+}
+
+.color-option[data-color="none"]::after {
+  content: '✕' !important;
+  font-size: 20px;
+  color: rgba(255,255,255,0.5);
+}
+
+.color-option[data-color="none"].selected::after {
+  content: '✓' !important;
+  font-size: 18px;
+  color: white;
+}
+
+.modal-footer {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+}
+
+.metrics-section-title {
+  margin: 24px 0 12px;
+  color: #6C5DD3;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.metrics-section-title:first-child { margin-top: 0; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+::-webkit-scrollbar-thumb {
+  background: rgba(108,93,211,0.3);
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(108,93,211,0.5); }
+
+/* Auth Modal */
+.auth-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+}
+
+.auth-modal-content {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 32px;
+  width: 90%;
+  max-width: 400px;
+  box-shadow: var(--shadow-lg);
+}
+
+.auth-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.auth-modal-header h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.auth-modal-close {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 28px;
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.auth-modal-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+#authModalMessage {
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  display: none;
+}
+
+#authModalMessage.error {
+  background: rgba(255, 107, 107, 0.1);
+  border: 1px solid rgba(255, 107, 107, 0.3);
+  color: var(--accent-red);
+  display: block;
+}
+
+#authModalMessage.success {
+  background: rgba(11, 206, 131, 0.1);
+  border: 1px solid rgba(11, 206, 131, 0.3);
+  color: var(--accent-green);
+  display: block;
+}
+
+#authModalMessage.warning {
+  background: rgba(255, 211, 61, 0.1);
+  border: 1px solid rgba(255, 211, 61, 0.3);
+  color: var(--accent-yellow);
+  display: block;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.auth-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-form-group label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.auth-form-group input {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  padding: 12px 16px;
+  color: var(--text-primary);
+  font-size: 14px;
+  transition: all 0.2s;
+}
+
+.auth-form-group input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(108, 93, 211, 0.2);
+}
+
+.auth-form-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.auth-form-actions button {
+  flex: 1;
+}
+  </style>
+</head>
+<body>
+  <!-- Login/Register Modal -->
+  <div id="authModal" class="auth-modal" style="display: none;">
+    <div class="auth-modal-content">
+      <div class="auth-modal-header">
+        <h2 id="authModalTitle">เข้าสู่ระบบ</h2>
+        <button class="auth-modal-close" onclick="closeAuthModal()">×</button>
+      </div>
+      <div id="authModalMessage"></div>
+      <form id="authForm" class="auth-form">
+        <div class="auth-form-group">
+          <label>อีเมล</label>
+          <input type="email" id="authEmail" placeholder="อีเมล" required>
+        </div>
+        <div class="auth-form-group">
+          <label>รหัสผ่าน</label>
+          <input type="password" id="authPassword" placeholder="รหัสผ่าน" required>
+        </div>
+        <div class="auth-form-actions">
+          <button type="submit" id="authSubmitBtn">เข้าสู่ระบบ</button>
+          <button type="button" class="btn-secondary" onclick="toggleAuthMode()" id="authSwitchBtn">สมัครสมาชิก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="dashboardContainer" style="display: none;">
+  <header>
+    <div class="header-title">📊 Facebook Ads Dashboard</div>
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <span id="userEmailDisplay" style="color: var(--text-secondary); font-size: 14px;"></span>
+      <button id="facebookConnectBtn" class="btn-secondary" onclick="connectFacebook()" style="padding: 8px 16px; font-size: 12px; display: none;">🔗 เชื่อมต่อ Facebook</button>
+      <span id="facebookStatus" style="color: var(--accent-green); font-size: 12px; display: none;">✓ Facebook เชื่อมต่อแล้ว</span>
+      <button class="btn-secondary" onclick="logout()" style="padding: 8px 16px; font-size: 12px;">ออกจากระบบ</button>
+      <div class="theme-toggle" onclick="toggleTheme()">
+        <span id="themeIcon">🌙</span>
+        <span id="themeText">Dark Mode</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <select id="adAccountSelect" onchange="selectAdAccount()" style="display: none; padding: 8px 12px; border-radius: 8px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); font-size: 14px;">
+      <option value="">เลือก Ad Account...</option>
+    </select>
+    <select id="preset">
+      <option value="today">วันนี้</option>
+      <option value="yesterday">เมื่อวาน</option>
+      <option value="last_7d" selected>7 วัน</option>
+      <option value="last_14d">14 วัน</option>
+      <option value="last_30d">30 วัน</option>
+      <option value="this_month">เดือนนี้</option>
+      <option value="last_month">เดือนที่แล้ว</option>
+      <option value="lifetime">ทั้งหมดตั้งแต่ต้น</option>
+    </select>
+    <span style="color: #7C7C8A; font-size: 14px;">หรือกำหนดเอง:</span>
+    <input type="date" id="since">
+    <span style="color: #7C7C8A;">–</span>
+    <input type="date" id="until">
+    <button onclick="applyFilter()">ใช้ฟิลเตอร์</button>
+    <button class="btn-secondary" onclick="refreshNoCache()">รีเฟรช</button>
+    <div class="toolbar-divider"></div>
+    <button class="btn-secondary" onclick="openMetricsModal()">⚙️ เลือก Metrics</button>
+    <select id="sortBy" onchange="applySorting()">
+      <option value="">เรียงตาม</option>
+      <option value="spend">Spend</option>
+      <option value="clicks">Clicks</option>
+      <option value="impressions">Impressions</option>
+      <option value="reach">Reach</option>
+      <option value="ctr">CTR</option>
+      <option value="cpc">CPC</option>
+      <option value="cpm">CPM</option>
+      <option value="purchase">Purchases</option>
+    </select>
+    <select id="sortOrder" onchange="applySorting()">
+      <option value="desc">มาก → น้อย</option>
+      <option value="asc">น้อย → มาก</option>
+    </select>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
+    <button class="tab" data-tab="audience" onclick="switchTab('audience')">Audience Insights</button>
+  </div>
+
+  <div id="overview" class="section active">
+    <div id="summary" class="summary"></div>
+    <div class="chart-card">
+      <div class="chart-controls">
+        <button class="btn-secondary" onclick="openChartMetricsModal()">📊 Chart Metrics</button>
+        <select id="chartType" onchange="updateChart()">
+          <option value="bar">Bar Chart</option>
+          <option value="line" selected>Line Chart</option>
+        </select>
+      </div>
+      <canvas id="chart" style="max-height: 400px;"></canvas>
+    </div>
+    <div id="ads" class="ads-grid"></div>
+  </div>
+
+  <div id="audience" class="section">
+    <div style="text-align: center; margin-bottom: 24px;">
+      <button class="btn-secondary" onclick="openAudienceMetricsModal()">⚙️ Audience Metrics</button>
+    </div>
+    <div class="aud-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; position: relative; z-index: 1;">
+        <h3>👥 Demographics</h3>
+        <button class="btn-secondary" onclick="exportTableToCSV('audienceTableDemographics', 'Demographics')" style="padding: 8px 16px; font-size: 12px;">📥 Export CSV</button>
+      </div>
+      <div id="audienceTableDemographics"></div>
+    </div>
+    <div class="aud-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; position: relative; z-index: 1;">
+        <h3>📍 Regions</h3>
+        <button class="btn-secondary" onclick="exportTableToCSV('audienceTableRegions', 'Regions')" style="padding: 8px 16px; font-size: 12px;">📥 Export CSV</button>
+      </div>
+      <div id="audienceTableRegions"></div>
+    </div>
+    <div class="aud-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; position: relative; z-index: 1;">
+        <h3>📱 Devices</h3>
+        <button class="btn-secondary" onclick="exportTableToCSV('audienceTableDevices', 'Devices')" style="padding: 8px 16px; font-size: 12px;">📥 Export CSV</button>
+      </div>
+      <div id="audienceTableDevices"></div>
+    </div>
+    <div class="aud-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; position: relative; z-index: 1;">
+        <h3>🎯 Placements</h3>
+        <button class="btn-secondary" onclick="exportTableToCSV('audienceTablePlacements', 'Placements')" style="padding: 8px 16px; font-size: 12px;">📥 Export CSV</button>
+      </div>
+      <div id="audienceTablePlacements"></div>
+    </div>
+    <div class="aud-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; position: relative; z-index: 1;">
+        <h3>🎯 Interests</h3>
+        <button class="btn-secondary" onclick="exportTableToCSV('targetingTableInterests', 'Interests')" style="padding: 8px 16px; font-size: 12px;">📥 Export CSV</button>
+      </div>
+      <div id="targetingTableInterests"></div>
+    </div>
+    <div class="aud-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; position: relative; z-index: 1;">
+        <h3>🔄 Behaviors</h3>
+        <button class="btn-secondary" onclick="exportTableToCSV('targetingTableBehaviors', 'Behaviors')" style="padding: 8px 16px; font-size: 12px;">📥 Export CSV</button>
+      </div>
+      <div id="targetingTableBehaviors"></div>
+    </div>
+    <div class="aud-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; position: relative; z-index: 1;">
+        <h3>👤 Demographics (Detailed)</h3>
+        <button class="btn-secondary" onclick="exportTableToCSV('targetingTableDemographics', 'Demographics_Detailed')" style="padding: 8px 16px; font-size: 12px;">📥 Export CSV</button>
+      </div>
+      <div id="targetingTableDemographics"></div>
+    </div>
+    <div class="aud-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; position: relative; z-index: 1;">
+        <h3>👥 Custom Audiences</h3>
+        <button class="btn-secondary" onclick="exportTableToCSV('targetingTableCustomAudiences', 'Custom_Audiences')" style="padding: 8px 16px; font-size: 12px;">📥 Export CSV</button>
+      </div>
+      <div id="targetingTableCustomAudiences"></div>
+    </div>
+  </div>
+
+  <div id="metricsModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>⚙️ เลือก Metrics & สี (6 สี)</h3>
+        <button class="close-btn" type="button">×</button>
+      </div>
+      <div id="adsMetricsContainer"></div>
+      <div class="modal-footer">
+        <button class="btn-secondary" type="button" id="selectAllMetricsBtn">เลือกทั้งหมด</button>
+        <button class="btn-secondary" type="button" id="deselectAllMetricsBtn">ยกเลิกทั้งหมด</button>
+        <button type="button" id="applyMetricsBtn">✓ บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="audienceMetricsModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>⚙️ Audience Metrics</h3>
+        <button class="close-btn" type="button">×</button>
+      </div>
+      <div id="audienceMetricsContainer"></div>
+      <div class="modal-footer">
+        <button class="btn-secondary" type="button" id="selectAllAudMetricsBtn">เลือกทั้งหมด</button>
+        <button class="btn-secondary" type="button" id="deselectAllAudMetricsBtn">ยกเลิกทั้งหมด</button>
+        <button type="button" id="applyAudMetricsBtn">✓ บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="chartMetricsModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>📊 Chart Metrics (สูงสุด 5)</h3>
+        <button class="close-btn" type="button">×</button>
+      </div>
+      <div id="chartMetricsContainer"></div>
+      <div class="modal-footer">
+        <button type="button" id="applyChartMetricsBtn">✓ บันทึก</button>
+      </div>
+    </div>
+  </div>
+  </div>
+
+<script>
+// ===== JAVASCRIPT - Facebook Ads Dashboard v4.2 - Fixed UI =====
+
+// 6 Border Color Options
+var BORDER_COLORS = {
+  'purple-blue': { name: 'Purple-Blue', gradient: 'linear-gradient(135deg, #6C5DD3, #4FB7DD)' },
+  'green': { name: 'Green', gradient: 'linear-gradient(135deg, #0BCE83, #00D4AA)' },
+  'orange': { name: 'Orange', gradient: 'linear-gradient(135deg, #FF9F43, #FFB74D)' },
+  'red': { name: 'Red', gradient: 'linear-gradient(135deg, #FF6B6B, #FF8787)' },
+  'cyan': { name: 'Cyan', gradient: 'linear-gradient(135deg, #4FB7DD, #00D4FF)' },
+  'yellow': { name: 'Yellow', gradient: 'linear-gradient(135deg, #FFD93D, #FFE066)' },
+  'none': { name: 'No Color', gradient: 'rgba(255,255,255,0.05)' }
+};
+
+var COLOR_PALETTE = [
+  { name: 'Purple', value: '#6C5DD3' },
+  { name: 'Blue', value: '#4FB7DD' },
+  { name: 'Green', value: '#0BCE83' },
+  { name: 'Red', value: '#FF6B6B' },
+  { name: 'Yellow', value: '#FFD93D' },
+  { name: 'Indigo', value: '#7E6FDC' },
+  { name: 'Cyan', value: '#4ECDC4' },
+  { name: 'Orange', value: '#FF9F43' },
+  { name: 'Gray', value: '#A0A0AB' }
+];
+
+var chartInstance;
+var lastPreset = "last_7d", lastSince = "", lastUntil = "";
+var lastData = null;
+var currentAds = [];
+var currentAudience = {demographics:[], regions:[], devices:[], placements:[]};
+var tableSortState = {}; // Store sort state for each table: {tableId: {column: 'key', direction: 'asc'|'desc'|null}}
+
+// Complete Metrics Configuration with borderColor
+var defaultMetricsConfig = {
+  spend: { show: true, color: COLOR_PALETTE[0].value, borderColor: 'purple-blue' },
+  clicks: { show: true, color: COLOR_PALETTE[2].value, borderColor: 'green' },
+  impressions: { show: true, color: COLOR_PALETTE[1].value, borderColor: 'cyan' },
+  reach: { show: true, color: COLOR_PALETTE[5].value, borderColor: '' },
+  frequency: { show: true, color: COLOR_PALETTE[4].value, borderColor: '' },
+  ctr: { show: true, color: COLOR_PALETTE[2].value, borderColor: '' },
+  cpc: { show: true, color: COLOR_PALETTE[0].value, borderColor: '' },
+  cpm: { show: true, color: COLOR_PALETTE[1].value, borderColor: '' },
+  cpp: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  
+  inline_link_clicks: { show: false, color: COLOR_PALETTE[6].value, borderColor: '' },
+  inline_link_click_ctr: { show: false, color: COLOR_PALETTE[6].value, borderColor: '' },
+  cost_per_inline_link_click: { show: false, color: COLOR_PALETTE[6].value, borderColor: '' },
+  unique_clicks: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  unique_ctr: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  cost_per_unique_click: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  outbound_clicks: { show: false, color: COLOR_PALETTE[6].value, borderColor: '' },
+  outbound_clicks_ctr: { show: false, color: COLOR_PALETTE[6].value, borderColor: '' },
+  cost_per_outbound_click: { show: false, color: COLOR_PALETTE[6].value, borderColor: '' },
+  unique_outbound_clicks: { show: false, color: COLOR_PALETTE[6].value, borderColor: '' },
+  
+  inline_post_engagement: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  cost_per_inline_post_engagement: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  post_engagement: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  page_engagement: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  post_reaction: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  post_comment: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  post_share: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  post_save: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  
+  purchase: { show: true, color: COLOR_PALETTE[3].value, borderColor: 'red' },
+  purchase_website: { show: true, color: COLOR_PALETTE[3].value, borderColor: '' },
+  purchase_value: { show: true, color: COLOR_PALETTE[2].value, borderColor: '' },
+  purchase_conversion_value: { show: true, color: COLOR_PALETTE[2].value, borderColor: '' },
+  website_purchase_conversion_value: { show: true, color: COLOR_PALETTE[2].value, borderColor: '' },
+  cost_per_purchase: { show: true, color: COLOR_PALETTE[0].value, borderColor: '' },
+  cost_per_purchase_website: { show: true, color: COLOR_PALETTE[0].value, borderColor: '' },
+  roas: { show: true, color: COLOR_PALETTE[2].value, borderColor: 'yellow' },
+  purchase_roas: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  mobile_app_purchase_roas: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  website_purchase_roas: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  omni_purchase_roas: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  
+  add_to_cart: { show: false, color: COLOR_PALETTE[7].value, borderColor: '' },
+  cost_per_add_to_cart: { show: false, color: COLOR_PALETTE[7].value, borderColor: '' },
+  initiate_checkout: { show: false, color: COLOR_PALETTE[7].value, borderColor: '' },
+  lead: { show: false, color: COLOR_PALETTE[3].value, borderColor: '' },
+  cost_per_lead: { show: false, color: COLOR_PALETTE[3].value, borderColor: '' },
+  complete_registration: { show: false, color: COLOR_PALETTE[3].value, borderColor: '' },
+  add_payment_info: { show: false, color: COLOR_PALETTE[7].value, borderColor: '' },
+  add_to_wishlist: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  view_content: { show: false, color: COLOR_PALETTE[1].value, borderColor: '' },
+  search: { show: false, color: COLOR_PALETTE[6].value, borderColor: '' },
+  
+  link_click: { show: false, color: COLOR_PALETTE[6].value, borderColor: '' },
+  photo_view: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  landing_page_view: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  cost_per_landing_page_view: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  
+  video_view: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  video_play: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  video_view_3s: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  video_view_15s: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  video_p25_watched: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  video_p50_watched: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  video_p75_watched: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  video_p95_watched: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  video_p100_watched: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  video_avg_time_watched: { show: false, color: COLOR_PALETTE[5].value, borderColor: '' },
+  thruplays: { show: false, color: COLOR_PALETTE[0].value, borderColor: '' },
+  cost_per_thruplay: { show: false, color: COLOR_PALETTE[0].value, borderColor: '' },
+  
+  messaging_conversation_started: { show: false, color: COLOR_PALETTE[1].value, borderColor: '' },
+  cost_per_messaging_conversation_started: { show: false, color: COLOR_PALETTE[1].value, borderColor: '' },
+  messaging_first_reply: { show: false, color: COLOR_PALETTE[1].value, borderColor: '' },
+  
+  quality_ranking: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  engagement_rate_ranking: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  conversion_rate_ranking: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  relevance_score: { show: false, color: COLOR_PALETTE[4].value, borderColor: '' },
+  
+  purchase_1d_click: { show: false, color: COLOR_PALETTE[3].value, borderColor: '' },
+  purchase_7d_click: { show: false, color: COLOR_PALETTE[3].value, borderColor: '' },
+  purchase_28d_click: { show: false, color: COLOR_PALETTE[3].value, borderColor: '' },
+  purchase_1d_view: { show: false, color: COLOR_PALETTE[3].value, borderColor: '' },
+  purchase_conversion_value_1d_click: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  purchase_conversion_value_7d_click: { show: false, color: COLOR_PALETTE[2].value, borderColor: '' },
+  
+  delivery_status: { show: false, color: COLOR_PALETTE[8].value, borderColor: '' },
+  bid_amount: { show: false, color: COLOR_PALETTE[8].value, borderColor: '' },
+  budget_remaining: { show: false, color: COLOR_PALETTE[8].value, borderColor: '' },
+  
+  custom_event: { show: false, color: COLOR_PALETTE[0].value, borderColor: '' },
+  custom_conversion: { show: false, color: COLOR_PALETTE[0].value, borderColor: '' },
+  app_custom_event: { show: false, color: COLOR_PALETTE[0].value, borderColor: '' },
+  offsite_conversion: { show: false, color: COLOR_PALETTE[0].value, borderColor: '' }
+};
+
+var selectedMetrics = {};
+var audienceSelectedMetrics = {};
+var chartSelectedMetrics = ['spend', 'clicks', 'impressions', 'reach', 'purchase'];
+
+// Metrics Labels
+var metricLabels = {
+  spend: 'Spend', impressions: 'Impressions', reach: 'Reach', frequency: 'Frequency',
+  clicks: 'Clicks', ctr: 'CTR', cpc: 'CPC', cpm: 'CPM', cpp: 'CPP',
+  inline_link_clicks: 'Inline Link Clicks', inline_link_click_ctr: 'Inline Link CTR',
+  cost_per_inline_link_click: 'Cost/Inline Link Click', unique_clicks: 'Unique Clicks',
+  unique_ctr: 'Unique CTR', cost_per_unique_click: 'Cost/Unique Click',
+  outbound_clicks: 'Outbound Clicks', outbound_clicks_ctr: 'Outbound CTR',
+  cost_per_outbound_click: 'Cost/Outbound Click', unique_outbound_clicks: 'Unique Outbound Clicks',
+  inline_post_engagement: 'Inline Post Engagement', cost_per_inline_post_engagement: 'Cost/Inline Post Engagement',
+  post_engagement: 'Post Engagement', page_engagement: 'Page Engagement',
+  post_reaction: 'Reactions', post_comment: 'Comments', post_share: 'Shares', post_save: 'Saves',
+  purchase: 'Purchases', purchase_website: 'Purchases (Website)', purchase_value: 'Purchase Value',
+  purchase_conversion_value: 'Purchase Conv. Value', website_purchase_conversion_value: 'Website Purchase Conv. Value',
+  cost_per_purchase: 'Cost per Purchase', cost_per_purchase_website: 'Cost per Purchase (Web)',
+  roas: 'ROAS', purchase_roas: 'Purchase ROAS', mobile_app_purchase_roas: 'Mobile App Purchase ROAS',
+  website_purchase_roas: 'Website Purchase ROAS', omni_purchase_roas: 'Omni Purchase ROAS',
+  add_to_cart: 'Add to Cart', cost_per_add_to_cart: 'Cost per Add to Cart',
+  initiate_checkout: 'Initiate Checkout', lead: 'Leads', cost_per_lead: 'Cost per Lead',
+  complete_registration: 'Complete Registration', add_payment_info: 'Add Payment Info',
+  add_to_wishlist: 'Add to Wishlist', view_content: 'View Content', search: 'Search',
+  link_click: 'Link Clicks', photo_view: 'Photo Views', landing_page_view: 'Landing Page Views',
+  cost_per_landing_page_view: 'Cost per Landing Page View',
+  video_view: 'Video Views', video_play: 'Video Plays', video_view_3s: '3-Second Video Views',
+  video_view_15s: '15-Second Video Views', video_p25_watched: 'Video 25% Watched',
+  video_p50_watched: 'Video 50% Watched', video_p75_watched: 'Video 75% Watched',
+  video_p95_watched: 'Video 95% Watched', video_p100_watched: 'Video 100% Watched',
+  video_avg_time_watched: 'Avg Video Time Watched', thruplays: 'ThruPlays',
+  cost_per_thruplay: 'Cost per ThruPlay',
+  messaging_conversation_started: 'Conversations Started',
+  cost_per_messaging_conversation_started: 'Cost per Conversation',
+  messaging_first_reply: 'First Replies',
+  quality_ranking: 'Quality Ranking', engagement_rate_ranking: 'Engagement Rate Ranking',
+  conversion_rate_ranking: 'Conversion Rate Ranking', relevance_score: 'Relevance Score',
+  purchase_1d_click: 'Purchases (1d Click)', purchase_7d_click: 'Purchases (7d Click)',
+  purchase_28d_click: 'Purchases (28d Click)', purchase_1d_view: 'Purchases (1d View)',
+  purchase_conversion_value_1d_click: 'Purchase Value (1d Click)',
+  purchase_conversion_value_7d_click: 'Purchase Value (7d Click)',
+  delivery_status: 'Delivery Status', bid_amount: 'Bid Amount', budget_remaining: 'Budget Remaining',
+  custom_event: 'Custom Event', custom_conversion: 'Custom Conversion',
+  app_custom_event: 'App Custom Event', offsite_conversion: 'Offsite Conversion'
+};
+
+function toggleTheme() {
+  var body = document.body;
+  var currentTheme = body.getAttribute('data-theme');
+  var newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  body.setAttribute('data-theme', newTheme);
+  document.getElementById('themeIcon').textContent = newTheme === 'dark' ? '🌙' : '☀️';
+  document.getElementById('themeText').textContent = newTheme === 'dark' ? 'Dark Mode' : 'Light Mode';
+  localStorage.setItem('theme', newTheme);
+  if (chartInstance && lastData) updateChart();
+}
+
+function loadSettings() {
+  try {
+    var savedMetrics = localStorage.getItem('fbAdsMetrics');
+    var savedAudienceMetrics = localStorage.getItem('fbAdsAudienceMetrics');
+    var savedChartMetrics = localStorage.getItem('fbAdsChartMetrics');
+    var savedTheme = localStorage.getItem('theme') || 'dark';
+    
+    if (savedMetrics) {
+      selectedMetrics = JSON.parse(savedMetrics);
+    } else {
+      selectedMetrics = JSON.parse(JSON.stringify(defaultMetricsConfig));
+    }
+    
+    if (savedAudienceMetrics) {
+      audienceSelectedMetrics = JSON.parse(savedAudienceMetrics);
+    } else {
+      // Default: show only reach, impressions, spend
+      audienceSelectedMetrics = { reach: true, impressions: true, spend: true };
+    }
+    
+    if (savedChartMetrics) {
+      chartSelectedMetrics = JSON.parse(savedChartMetrics);
+    }
+    
+    document.body.setAttribute('data-theme', savedTheme);
+    document.getElementById('themeIcon').textContent = savedTheme === 'dark' ? '🌙' : '☀️';
+    document.getElementById('themeText').textContent = savedTheme === 'dark' ? 'Dark Mode' : 'Light Mode';
+  } catch (e) {
+    console.error('Error loading settings:', e);
+    selectedMetrics = JSON.parse(JSON.stringify(defaultMetricsConfig));
+  }
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem('fbAdsMetrics', JSON.stringify(selectedMetrics));
+    localStorage.setItem('fbAdsAudienceMetrics', JSON.stringify(audienceSelectedMetrics));
+    localStorage.setItem('fbAdsChartMetrics', JSON.stringify(chartSelectedMetrics));
+  } catch (e) {
+    console.error('Error saving settings:', e);
+  }
+}
+
+function initializeMetrics() {
+  for (var key in defaultMetricsConfig) {
+    if (!selectedMetrics[key]) {
+      selectedMetrics[key] = JSON.parse(JSON.stringify(defaultMetricsConfig[key]));
+    }
+    if (!selectedMetrics[key].hasOwnProperty('borderColor')) {
+      selectedMetrics[key].borderColor = '';
+    }
+  }
+}
+
+function num(v) { return Number(v || 0).toFixed(2); }
+function int(v) { return Number(v || 0).toLocaleString(); }
+
+function calculateROAS(ad) {
+  var purchaseValue = Number(ad.purchase_value || 0);
+  var spend = Number(ad.spend || 0);
+  if (spend === 0) return '0.00';
+  return (purchaseValue / spend).toFixed(2);
+}
+
+// Initialize
+document.addEventListener("DOMContentLoaded", function() {
+  console.log("✨ Dashboard v4.2 - Fixed UI with Kanit Font");
+  loadSettings();
+  initializeMetrics();
+  renderMetricsModal();
+  renderAudienceMetricsModal();
+  renderChartMetricsModal();
+  
+  // Setup auth form
+  setupAuthForm();
+  
+  // Check authentication first
+  checkAuth();
+  
+  // Check for OAuth callback
+  checkOAuthCallback();
+  
+  var metricsModalCloseBtn = document.querySelector('#metricsModal .close-btn');
+  if (metricsModalCloseBtn) metricsModalCloseBtn.addEventListener('click', closeMetricsModal);
+  
+  var selectAllBtn = document.getElementById('selectAllMetricsBtn');
+  if (selectAllBtn) selectAllBtn.addEventListener('click', selectAllMetrics);
+  
+  var deselectAllBtn = document.getElementById('deselectAllMetricsBtn');
+  if (deselectAllBtn) deselectAllBtn.addEventListener('click', deselectAllMetrics);
+  
+  var applyBtn = document.getElementById('applyMetricsBtn');
+  if (applyBtn) applyBtn.addEventListener('click', applyMetricsSelection);
+  
+  var audModalCloseBtn = document.querySelector('#audienceMetricsModal .close-btn');
+  if (audModalCloseBtn) audModalCloseBtn.addEventListener('click', closeAudienceMetricsModal);
+  
+  var selectAllAudBtn = document.getElementById('selectAllAudMetricsBtn');
+  if (selectAllAudBtn) selectAllAudBtn.addEventListener('click', selectAllAudienceMetrics);
+  
+  var deselectAllAudBtn = document.getElementById('deselectAllAudMetricsBtn');
+  if (deselectAllAudBtn) deselectAllAudBtn.addEventListener('click', deselectAllAudienceMetrics);
+  
+  var applyAudBtn = document.getElementById('applyAudMetricsBtn');
+  if (applyAudBtn) applyAudBtn.addEventListener('click', applyAudienceMetricsSelection);
+  
+  var chartModalCloseBtn = document.querySelector('#chartMetricsModal .close-btn');
+  if (chartModalCloseBtn) chartModalCloseBtn.addEventListener('click', closeChartMetricsModal);
+  
+  var applyChartBtn = document.getElementById('applyChartMetricsBtn');
+  if (applyChartBtn) applyChartBtn.addEventListener('click', applyChartMetricsSelection);
+  
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.color-dropdown')) {
+      document.querySelectorAll('.color-dropdown-menu').forEach(function(menu) {
+        menu.classList.remove('show');
+      });
+    }
+  });
+});
+
+function switchTab(name) {
+  var tabs = document.querySelectorAll('.tab');
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].classList.toggle('active', tabs[i].dataset.tab === name);
+  }
+  var sections = document.querySelectorAll('.section');
+  for (var j = 0; j < sections.length; j++) {
+    sections[j].classList.toggle('active', sections[j].id === name);
+  }
+}
+
+function applyFilter() {
+  var p = document.getElementById('preset').value;
+  var s = document.getElementById('since').value;
+  var u = document.getElementById('until').value;
+  if (s && u) fetchAll("custom", s, u); else fetchAll(p);
+}
+
+function refreshNoCache() {
+  fetchAll(lastPreset, lastSince, lastUntil, true);
+}
+
+// Fixed dropdown positioning
+function toggleColorDropdown(metricKey, event) {
+  event.stopPropagation();
+  var trigger = event.currentTarget;
+  var dropdown = document.querySelector('.color-dropdown-menu[data-owner="' + metricKey + '"]') || trigger.nextElementSibling;
+  if (dropdown && !dropdown.getAttribute('data-owner')) {
+    dropdown.setAttribute('data-owner', metricKey);
+  }
+  var allDropdowns = document.querySelectorAll('.color-dropdown-menu');
+  
+  allDropdowns.forEach(function(menu) {
+    if (menu !== dropdown) menu.classList.remove('show');
+  });
+  
+  // Portal to body and position centered under trigger with clamping
+  if (dropdown) {
+    var rect = trigger.getBoundingClientRect();
+    var wasHidden = !dropdown.classList.contains('show');
+    dropdown.classList.add('show');
+    dropdown.style.position = 'fixed';
+    dropdown.style.zIndex = '2147483647';
+    document.body.appendChild(dropdown);
+    // Temporarily make visible to measure
+    dropdown.style.visibility = 'hidden';
+    var width = dropdown.offsetWidth || 180;
+    var left = rect.left + rect.width / 2 - width / 2;
+    var maxLeft = window.innerWidth - width - 8;
+    var clampedLeft = Math.max(8, Math.min(maxLeft, left));
+    var top = rect.bottom + 8;
+    dropdown.style.left = clampedLeft + 'px';
+    dropdown.style.top = top + 'px';
+    dropdown.style.transform = 'none';
+    dropdown.style.visibility = '';
+    if (!wasHidden) {
+      dropdown.classList.remove('show');
+    }
+  }
+}
+
+function selectBorderColor(metricKey, borderColorKey, event) {
+  event.stopPropagation();
+  updateMetricBorderColor(metricKey, borderColorKey);
+  
+  var trigger = document.querySelector('.color-dropdown-trigger[data-key="' + metricKey + '"]');
+  if (trigger) {
+    trigger.setAttribute('data-color', borderColorKey);
+  }
+  var menu = document.querySelector('.color-dropdown-menu[data-owner="' + metricKey + '"]');
+  if (menu) {
+    menu.classList.remove('show');
+  }
+  renderMetricsModal();
+}
+// Render Metrics Modal
+function renderMetricsModal() {
+  var container = document.getElementById('adsMetricsContainer');
+  var html = '';
+  
+  var sections = {
+    'Basic Metrics': [
+      'spend', 'impressions', 'reach', 'frequency', 'clicks', 'ctr', 'cpc', 'cpm', 'cpp'
+    ],
+    'Clicks & CTR Extended': [
+      'inline_link_clicks', 'inline_link_click_ctr', 'cost_per_inline_link_click',
+      'unique_clicks', 'unique_ctr', 'cost_per_unique_click',
+      'outbound_clicks', 'outbound_clicks_ctr', 'cost_per_outbound_click', 'unique_outbound_clicks'
+    ],
+    'Engagement': [
+      'inline_post_engagement', 'cost_per_inline_post_engagement',
+      'post_engagement', 'page_engagement', 'post_reaction', 'post_comment', 'post_share', 'post_save'
+    ],
+    'Conversions - Purchase': [
+      'purchase', 'purchase_website', 'purchase_value', 'purchase_conversion_value',
+      'website_purchase_conversion_value', 'cost_per_purchase', 'cost_per_purchase_website',
+      'roas', 'purchase_roas', 'mobile_app_purchase_roas', 'website_purchase_roas', 'omni_purchase_roas'
+    ],
+    'Other Conversions': [
+      'add_to_cart', 'cost_per_add_to_cart', 'initiate_checkout',
+      'lead', 'cost_per_lead', 'complete_registration',
+      'add_payment_info', 'add_to_wishlist', 'view_content', 'search'
+    ],
+    'Links & Landing Pages': [
+      'link_click', 'photo_view', 'landing_page_view', 'cost_per_landing_page_view'
+    ],
+    'Video Metrics': [
+      'video_view', 'video_play', 'video_view_3s', 'video_view_15s',
+      'video_p25_watched', 'video_p50_watched', 'video_p75_watched',
+      'video_p95_watched', 'video_p100_watched', 'video_avg_time_watched',
+      'thruplays', 'cost_per_thruplay'
+    ],
+    'Messaging': [
+      'messaging_conversation_started', 'cost_per_messaging_conversation_started', 'messaging_first_reply'
+    ],
+    'Quality Metrics': [
+      'quality_ranking', 'engagement_rate_ranking', 'conversion_rate_ranking', 'relevance_score'
+    ],
+    'Attribution Windows': [
+      'purchase_1d_click', 'purchase_7d_click', 'purchase_28d_click',
+      'purchase_1d_view', 'purchase_conversion_value_1d_click', 'purchase_conversion_value_7d_click'
+    ],
+    'Delivery & System': [
+      'delivery_status', 'bid_amount', 'budget_remaining'
+    ],
+    'Custom Events': [
+      'custom_event', 'custom_conversion', 'app_custom_event', 'offsite_conversion'
+    ]
+  };
+  
+  for (var section in sections) {
+    html += '<h4 class="metrics-section-title">' + section + '</h4><div class="metrics-grid">';
+    
+    sections[section].forEach(function(key) {
+      var config = selectedMetrics[key] || { show: false, color: COLOR_PALETTE[0].value, borderColor: '' };
+      
+      html += '<div class="metric-item">' +
+        '<input type="checkbox" id="metric-' + key + '" ' + (config.show ? 'checked' : '') + ' onchange="updateMetric(\'' + key + '\', this.checked)">' +
+        '<label onclick="toggleMetricByLabel(\'' + key + '\')">' + (metricLabels[key] || key) + '</label>' +
+        '<div class="color-dropdown">' +
+          '<div class="color-dropdown-trigger" data-key="' + key + '" data-color="' + (config.borderColor || '') + '" onclick="toggleColorDropdown(\'' + key + '\', event)">🎨</div>' +
+          '<div class="color-dropdown-menu" data-owner="' + key + '">';
+      
+      for (var colorKey in BORDER_COLORS) {
+        var isSelected = config.borderColor === colorKey;
+        html += '<div class="color-option ' + (isSelected ? 'selected' : '') + '" ' +
+          'data-color="' + colorKey + '" ' +
+          'onclick="selectBorderColor(\'' + key + '\', \'' + colorKey + '\', event)" ' +
+          'title="' + BORDER_COLORS[colorKey].name + '"></div>';
+      }
+      
+      html += '</div></div></div>';
+    });
+    
+    html += '</div>';
+  }
+  
+  container.innerHTML = html;
+}
+
+function renderAudienceMetricsModal() {
+  var container = document.getElementById('audienceMetricsContainer');
+  var html = '';
+  
+  // Use same sections as Overview Metrics
+  var sections = {
+    'Basic Metrics': [
+      'spend', 'impressions', 'reach', 'frequency', 'clicks', 'ctr', 'cpc', 'cpm', 'cpp'
+    ],
+    'Clicks & CTR Extended': [
+      'inline_link_clicks', 'inline_link_click_ctr', 'cost_per_inline_link_click',
+      'unique_clicks', 'unique_ctr', 'cost_per_unique_click',
+      'outbound_clicks', 'outbound_clicks_ctr', 'cost_per_outbound_click'
+    ],
+    'Engagement': [
+      'inline_post_engagement', 'cost_per_inline_post_engagement',
+      'post_engagement', 'page_engagement', 'post_reaction', 'post_comment', 'post_share', 'post_save'
+    ],
+    'Conversions - Purchase': [
+      'purchase', 'purchase_value', 'cost_per_purchase', 'roas'
+    ],
+    'Other Conversions': [
+      'add_to_cart', 'cost_per_add_to_cart', 'initiate_checkout',
+      'lead', 'cost_per_lead', 'complete_registration',
+      'add_payment_info', 'add_to_wishlist', 'view_content', 'search'
+    ],
+    'Links & Landing Pages': [
+      'link_click', 'photo_view', 'landing_page_view', 'cost_per_landing_page_view'
+    ],
+    'Messaging': [
+      'messaging_conversation_started', 'cost_per_messaging_conversation_started', 'messaging_first_reply'
+    ]
+  };
+  
+  for (var section in sections) {
+    html += '<h4 class="metrics-section-title">' + section + '</h4><div class="metrics-grid">';
+    
+    sections[section].forEach(function(key) {
+      var checked = audienceSelectedMetrics[key] ? 'checked' : '';
+      html += '<div class="metric-item">' +
+        '<input type="checkbox" id="aud-metric-' + key + '" ' + checked + ' onchange="updateAudienceMetric(\'' + key + '\', this.checked)">' +
+        '<label onclick="toggleAudienceMetricByLabel(\'' + key + '\')">' + (metricLabels[key] || key) + '</label>' +
+        '</div>';
+    });
+    
+    html += '</div>';
+  }
+  
+  container.innerHTML = html;
+}
+
+function renderChartMetricsModal() {
+  var container = document.getElementById('chartMetricsContainer');
+  
+  var allChartMetrics = [
+    { key: 'spend', label: 'Spend' },
+    { key: 'clicks', label: 'Clicks' },
+    { key: 'impressions', label: 'Impressions' },
+    { key: 'reach', label: 'Reach' },
+    { key: 'purchase', label: 'Purchases' },
+    { key: 'ctr', label: 'CTR' },
+    { key: 'cpc', label: 'CPC' },
+    { key: 'cpm', label: 'CPM' },
+    { key: 'roas', label: 'ROAS' },
+    { key: 'purchase_value', label: 'Purchase Value' },
+    { key: 'frequency', label: 'Frequency' }
+  ];
+  
+  var html = '<h4 class="metrics-section-title">เลือก Metrics (สูงสุด 5)</h4><div class="metrics-grid">';
+  
+  allChartMetrics.forEach(function(m) {
+    var checked = chartSelectedMetrics.indexOf(m.key) > -1;
+    html += '<div class="metric-item">' +
+      '<input type="checkbox" id="chart-metric-' + m.key + '" ' + (checked ? 'checked' : '') + ' onchange="updateChartMetric(\'' + m.key + '\', this.checked)">' +
+      '<label onclick="toggleChartMetricByLabel(\'' + m.key + '\')">' + m.label + '</label>' +
+      '</div>';
+  });
+  
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function openMetricsModal() {
+  document.getElementById('metricsModal').style.display = 'flex';
+}
+
+function closeMetricsModal() {
+  document.getElementById('metricsModal').style.display = 'none';
+}
+
+function openAudienceMetricsModal() {
+  document.getElementById('audienceMetricsModal').style.display = 'flex';
+}
+
+function closeAudienceMetricsModal() {
+  document.getElementById('audienceMetricsModal').style.display = 'none';
+}
+
+function openChartMetricsModal() {
+  document.getElementById('chartMetricsModal').style.display = 'flex';
+}
+
+function closeChartMetricsModal() {
+  document.getElementById('chartMetricsModal').style.display = 'none';
+}
+
+function updateMetric(metric, checked) {
+  if (!selectedMetrics[metric]) {
+    selectedMetrics[metric] = { show: false, color: COLOR_PALETTE[0].value, borderColor: '' };
+  }
+  selectedMetrics[metric].show = checked;
+}
+
+function updateMetricColor(metric, color) {
+  if (!selectedMetrics[metric]) {
+    selectedMetrics[metric] = { show: false, color: color, borderColor: '' };
+  } else {
+    selectedMetrics[metric].color = color;
+  }
+}
+
+function updateMetricBorderColor(metric, borderColor) {
+  if (!selectedMetrics[metric]) {
+    selectedMetrics[metric] = { show: false, color: COLOR_PALETTE[0].value, borderColor: borderColor };
+  } else {
+    selectedMetrics[metric].borderColor = borderColor;
+  }
+}
+
+function updateAudienceMetric(metric, checked) {
+  audienceSelectedMetrics[metric] = checked;
+}
+
+function updateChartMetric(metric, checked) {
+  if (checked) {
+    if (chartSelectedMetrics.length < 5) {
+      chartSelectedMetrics.push(metric);
+    } else {
+      alert('สามารถเลือกได้สูงสุด 5 metrics');
+      document.getElementById('chart-metric-' + metric).checked = false;
+    }
+  } else {
+    var index = chartSelectedMetrics.indexOf(metric);
+    if (index > -1) {
+      chartSelectedMetrics.splice(index, 1);
+    }
+  }
+}
+
+function toggleMetricByLabel(metric) {
+  var checkbox = document.getElementById('metric-' + metric);
+  if (checkbox) {
+    checkbox.checked = !checkbox.checked;
+    updateMetric(metric, checkbox.checked);
+  }
+}
+
+function toggleAudienceMetricByLabel(metric) {
+  var checkbox = document.getElementById('aud-metric-' + metric);
+  if (checkbox) {
+    checkbox.checked = !checkbox.checked;
+    updateAudienceMetric(metric, checkbox.checked);
+  }
+}
+
+function toggleChartMetricByLabel(metric) {
+  var checkbox = document.getElementById('chart-metric-' + metric);
+  if (checkbox) {
+    var newChecked = !checkbox.checked;
+    checkbox.checked = newChecked;
+    updateChartMetric(metric, newChecked);
+  }
+}
+
+function selectAllMetrics() {
+  for (var key in selectedMetrics) {
+    selectedMetrics[key].show = true;
+    var cb = document.getElementById('metric-' + key);
+    if (cb) cb.checked = true;
+  }
+}
+
+function deselectAllMetrics() {
+  for (var key in selectedMetrics) {
+    selectedMetrics[key].show = false;
+    var cb = document.getElementById('metric-' + key);
+    if (cb) cb.checked = false;
+  }
+}
+
+function selectAllAudienceMetrics() {
+  // Initialize with all available metrics
+  for (var key in defaultMetricsConfig) {
+    audienceSelectedMetrics[key] = true;
+    var cb = document.getElementById('aud-metric-' + key);
+    if (cb) cb.checked = true;
+  }
+}
+
+function deselectAllAudienceMetrics() {
+  // Clear all metrics
+  for (var key in audienceSelectedMetrics) {
+    audienceSelectedMetrics[key] = false;
+    var cb = document.getElementById('aud-metric-' + key);
+    if (cb) cb.checked = false;
+  }
+}
+
+function applyMetricsSelection() {
+  saveSettings();
+  closeMetricsModal();
+  if (lastData) {
+    renderSummary(lastData.total);
+    renderAds(currentAds);
+  }
+}
+
+function applyAudienceMetricsSelection() {
+  saveSettings();
+  closeAudienceMetricsModal();
+  if (currentAudience) {
+    renderAudienceSection('demographics', currentAudience.demographics);
+    renderAudienceSection('regions', currentAudience.regions);
+    renderAudienceSection('devices', currentAudience.devices);
+    renderAudienceSection('placements', currentAudience.placements);
+  }
+}
+
+function applyChartMetricsSelection() {
+  saveSettings();
+  closeChartMetricsModal();
+  if (lastData) {
+    updateChart();
+  }
+}
+
+function applySorting() {
+  if (!currentAds || currentAds.length === 0) return;
+  
+  var sortBy = document.getElementById("sortBy").value;
+  var sortOrder = document.getElementById("sortOrder").value;
+  
+  if (!sortBy) {
+    renderAds(currentAds);
+    return;
+  }
+  
+  var sortedAds = currentAds.slice();
+  sortedAds.sort(function(a, b) {
+    var valA = parseFloat(a[sortBy]) || 0;
+    var valB = parseFloat(b[sortBy]) || 0;
+    return sortOrder === "asc" ? valA - valB : valB - valA;
+  });
+  
+  renderAds(sortedAds);
+}
+
+
+function renderDashboard(data) {
+  var adsDiv = document.getElementById("ads");
+  var sumDiv = document.getElementById("summary");
+  
+  if (!adsDiv || !sumDiv) {
+    console.error("❌ Required elements not found");
+    return;
+  }
+  
+  adsDiv.innerHTML = "";
+  sumDiv.innerHTML = "";
+  
+  if (!data || data.error) {
+    adsDiv.innerHTML = "<p style='text-align:center;color:var(--accent-red);padding:40px;'>" + (data.error || "ไม่พบข้อมูล") + "</p>";
+    return;
+  }
+  
+  currentAds = data.ads || [];
+  
+  renderSummary(data.total);
+  updateChart();
+  setTimeout(function() {
+    applySorting();
+    renderAudience(data.audience);
+  }, 80);
+}
+
+function renderSummary(t) {
+  function safe(v) { return (typeof v === "number" && !isNaN(v)) ? v : 0; }
+  
+  var purchaseValue = safe(t.purchase_value) || safe(t.meta_purchase_value) || 0;
+  var spend = safe(t.spend) || 0;
+  var roas = spend > 0 ? purchaseValue / spend : 0;
+  
+  var allMetricsData = {
+    spend: safe(t.spend).toFixed(2),
+    impressions: safe(t.impressions).toLocaleString(),
+    reach: safe(t.reach).toLocaleString(),
+    frequency: safe(t.frequency).toFixed(2),
+    clicks: safe(t.clicks).toLocaleString(),
+    ctr: safe(t.ctr).toFixed(2) + "%",
+    cpc: safe(t.cpc).toFixed(2),
+    cpm: safe(t.cpm).toFixed(2),
+    cpp: safe(t.cpp).toFixed(2),
+    
+    inline_link_clicks: safe(t.inline_link_clicks).toLocaleString(),
+    inline_link_click_ctr: safe(t.inline_link_click_ctr).toFixed(2) + "%",
+    cost_per_inline_link_click: safe(t.cost_per_inline_link_click).toFixed(2),
+    unique_clicks: safe(t.unique_clicks).toLocaleString(),
+    unique_ctr: safe(t.unique_ctr).toFixed(2) + "%",
+    cost_per_unique_click: safe(t.cost_per_unique_click).toFixed(2),
+    outbound_clicks: safe(t.outbound_clicks).toLocaleString(),
+    outbound_clicks_ctr: safe(t.outbound_clicks_ctr).toFixed(2) + "%",
+    cost_per_outbound_click: safe(t.cost_per_outbound_click).toFixed(2),
+    unique_outbound_clicks: safe(t.unique_outbound_clicks).toLocaleString(),
+    
+    inline_post_engagement: safe(t.inline_post_engagement).toLocaleString(),
+    cost_per_inline_post_engagement: + safe(t.cost_per_inline_post_engagement).toFixed(2),
+    post_engagement: safe(t.post_engagement).toLocaleString(),
+    page_engagement: safe(t.page_engagement).toLocaleString(),
+    post_reaction: safe(t.post_reaction).toLocaleString(),
+    post_comment: safe(t.post_comment).toLocaleString(),
+    post_share: safe(t.post_share).toLocaleString(),
+    post_save: safe(t.post_save).toLocaleString(),
+    
+    purchase: safe(t.purchase).toLocaleString(),
+    purchase_website: safe(t.purchase_website).toLocaleString(),
+    purchase_value: purchaseValue.toFixed(2),
+    purchase_conversion_value: safe(t.purchase_conversion_value).toFixed(2),
+    website_purchase_conversion_value: safe(t.website_purchase_conversion_value).toFixed(2),
+    cost_per_purchase: safe(t.cost_per_purchase).toFixed(2),
+    cost_per_purchase_website: safe(t.cost_per_purchase_website).toFixed(2),
+    roas: roas > 0 ? roas.toFixed(2) + "x" : "0.00x",
+    purchase_roas: safe(t.purchase_roas).toFixed(2) + "x",
+    mobile_app_purchase_roas: safe(t.mobile_app_purchase_roas).toFixed(2) + "x",
+    website_purchase_roas: safe(t.website_purchase_roas).toFixed(2) + "x",
+    omni_purchase_roas: safe(t.omni_purchase_roas).toFixed(2) + "x",
+    
+    add_to_cart: safe(t.add_to_cart).toLocaleString(),
+    cost_per_add_to_cart: safe(t.cost_per_add_to_cart).toFixed(2),
+    initiate_checkout: safe(t.initiate_checkout).toLocaleString(),
+    lead: safe(t.lead).toLocaleString(),
+    cost_per_lead: safe(t.cost_per_lead).toFixed(2),
+    complete_registration: safe(t.complete_registration).toLocaleString(),
+    add_payment_info: safe(t.add_payment_info).toLocaleString(),
+    add_to_wishlist: safe(t.add_to_wishlist).toLocaleString(),
+    view_content: safe(t.view_content).toLocaleString(),
+    search: safe(t.search).toLocaleString(),
+    
+    link_click: safe(t.link_click).toLocaleString(),
+    photo_view: safe(t.photo_view).toLocaleString(),
+    landing_page_view: safe(t.landing_page_view).toLocaleString(),
+    cost_per_landing_page_view: safe(t.cost_per_landing_page_view).toFixed(2),
+    
+    video_view: safe(t.video_view).toLocaleString(),
+    video_play: safe(t.video_play).toLocaleString(),
+    video_view_3s: safe(t.video_view_3s).toLocaleString(),
+    video_view_15s: safe(t.video_view_15s).toLocaleString(),
+    video_p25_watched: safe(t.video_p25_watched).toLocaleString(),
+    video_p50_watched: safe(t.video_p50_watched).toLocaleString(),
+    video_p75_watched: safe(t.video_p75_watched).toLocaleString(),
+    video_p95_watched: safe(t.video_p95_watched).toLocaleString(),
+    video_p100_watched: safe(t.video_p100_watched).toLocaleString(),
+    video_avg_time_watched: safe(t.video_avg_time_watched).toFixed(2) + "s",
+    thruplays: safe(t.thruplays).toLocaleString(),
+    cost_per_thruplay: safe(t.cost_per_thruplay).toFixed(2),
+    
+    messaging_conversation_started: safe(t.messaging_conversation_started).toLocaleString(),
+    cost_per_messaging_conversation_started:  safe(t.cost_per_messaging_conversation_started).toFixed(2),
+    messaging_first_reply: safe(t.messaging_first_reply).toLocaleString(),
+    
+    quality_ranking: t.quality_ranking || "-",
+    engagement_rate_ranking: t.engagement_rate_ranking || "-",
+    conversion_rate_ranking: t.conversion_rate_ranking || "-",
+    relevance_score: safe(t.relevance_score).toFixed(2),
+    
+    purchase_1d_click: safe(t.purchase_1d_click).toLocaleString(),
+    purchase_7d_click: safe(t.purchase_7d_click).toLocaleString(),
+    purchase_28d_click: safe(t.purchase_28d_click).toLocaleString(),
+    purchase_1d_view: safe(t.purchase_1d_view).toLocaleString(),
+    purchase_conversion_value_1d_click: safe(t.purchase_conversion_value_1d_click).toFixed(2),
+    purchase_conversion_value_7d_click: safe(t.purchase_conversion_value_7d_click).toFixed(2),
+    
+    delivery_status: t.delivery_status || "-",
+    bid_amount: safe(t.bid_amount).toFixed(2),
+    budget_remaining: safe(t.budget_remaining).toFixed(2),
+    
+    custom_event: safe(t.custom_event).toLocaleString(),
+    custom_conversion: safe(t.custom_conversion).toLocaleString(),
+    app_custom_event: safe(t.app_custom_event).toLocaleString(),
+    offsite_conversion: safe(t.offsite_conversion).toLocaleString()
+  };
+  
+  var frag = document.createDocumentFragment();
+  var count = 0;
+  
+  for (var key in selectedMetrics) {
+    if (selectedMetrics[key].show && allMetricsData[key]) {
+      var config = selectedMetrics[key];
+      var el = document.createElement('div');
+      el.className = 'kpi';
+      
+      if (config.borderColor && config.borderColor !== 'none') {
+        el.setAttribute('data-color', config.borderColor);
+      }
+      
+      el.innerHTML = "<div class='label'>" + (metricLabels[key] || key) + "</div><div class='value'>" + allMetricsData[key] + "</div>";
+      frag.appendChild(el);
+      count++;
+    }
+  }
+  
+  var summaryEl = document.getElementById('summary');
+  summaryEl.innerHTML = '';
+  summaryEl.appendChild(frag);
+  
+  if (count === 0) {
+    summaryEl.innerHTML = '<p style="text-align:center;color:var(--text-secondary);grid-column:1/-1;padding:40px;">ไม่มี Metrics ที่เลือก - กดปุ่ม "เลือก Metrics" เพื่อเลือก</p>';
+  }
+}
+
+function hexToRgb(hex) {
+  var result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return result ? {
+    r: parseInt(result[1], 16),
+    g: parseInt(result[2], 16),
+    b: parseInt(result[3], 16)
+  } : { r: 108, g: 93, b: 211 };
+}
+
+// Modern Chart Style - Gradient & Clean
+function updateChart() {
+  if (!lastData || !lastData.total) return;
+  
+  var canvas = document.getElementById('chart');
+  if (!canvas) return;
+  
+  var t = lastData.total;
+  var ctx = canvas.getContext('2d');
+  
+  var labels = [];
+  var data = [];
+  var colors = [];
+  
+  chartSelectedMetrics.forEach(function(key) {
+    labels.push(metricLabels[key] || key);
+    data.push(t[key] || 0);
+    colors.push(selectedMetrics[key] ? selectedMetrics[key].color : COLOR_PALETTE[0].value);
+  });
+  
+  if (chartInstance) {
+    try {
+      chartInstance.destroy();
+      chartInstance = null;
+    } catch(e) {
+      console.warn('Chart destroy error:', e);
+    }
+  }
+  
+  var chartType = document.getElementById('chartType').value;
+  
+  try {
+    chartInstance = new Chart(ctx, {
+      type: chartType,
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Metrics',
+          data: data,
+          backgroundColor: chartType === 'pie' ? colors : colors.map(function(c) { return c + '40'; }),
+          borderColor: colors,
+          borderWidth: 3,
+          tension: 0.4,
+          fill: chartType === 'line',
+          pointRadius: chartType === 'line' ? 5 : 0,
+          pointHoverRadius: chartType === 'line' ? 8 : 0,
+          pointBackgroundColor: colors,
+          pointBorderColor: '#FFFFFF',
+          pointBorderWidth: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        aspectRatio: 2.5,
+        plugins: {
+          legend: {
+            display: chartType === 'pie',
+            position: 'bottom',
+            labels: {
+              color: '#F1F5F9',
+              font: {
+                family: 'Inter',
+                size: 13,
+                weight: '600'
+              },
+              padding: 15,
+              usePointStyle: true,
+              pointStyle: 'circle'
+            }
+          },
+          tooltip: {
+            backgroundColor: 'rgba(20, 20, 24, 0.95)',
+            titleColor: '#FFFFFF',
+            bodyColor: '#A0A0AB',
+            borderColor: 'rgba(108, 93, 211, 0.5)',
+            borderWidth: 1,
+            padding: 12,
+            displayColors: true,
+            titleFont: {
+              family: 'Inter',
+              size: 14,
+              weight: '700'
+            },
+            bodyFont: {
+              family: 'Inter',
+              size: 13,
+              weight: '500'
+            }
+          }
+        },
+        scales: chartType !== 'pie' ? {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              color: '#A0A0AB',
+              font: { 
+                family: 'Inter',
+                size: 11,
+                weight: '500'
+              },
+              padding: 8
+            },
+            grid: {
+              color: 'rgba(255, 255, 255, 0.03)',
+              drawBorder: false
+            },
+            border: {
+              display: false
+            }
+          },
+          x: {
+            ticks: {
+              color: '#A0A0AB',
+              font: { 
+                family: 'Inter',
+                size: 11,
+                weight: '600'
+              },
+              padding: 8
+            },
+            grid: {
+              display: false
+            },
+            border: {
+              display: false
+            }
+          }
+        } : {}
+      }
+    });
+  } catch(e) {
+    console.error('Chart creation error:', e);
+    canvas.parentElement.innerHTML = '<p style="text-align:center;color:var(--accent-red);padding:20px;">ไม่สามารถสร้าง Chart ได้</p>';
+  }
+}
+
+// Helper functions for rendering ad images
+function showFacebookEmbed(postId, container) {
+  var postUrl = 'https://www.facebook.com/' + postId.replace('_', '/posts/');
+  
+  container.style.paddingBottom = '120%';
+  
+  var iframeWrapper = document.createElement("div");
+  iframeWrapper.style.cssText = "position:absolute;top:0;left:0;width:100%;height:100%;overflow:hidden;";
+  
+  var iframe = document.createElement("iframe");
+  iframe.src = 'https://www.facebook.com/plugins/post.php?href=' + encodeURIComponent(postUrl) + '&show_text=true&width=500';
+  iframe.style.cssText = "width:100%;height:100%;border:none;";
+  iframe.scrolling = "no";
+  iframe.frameBorder = "0";
+  iframe.allowFullscreen = true;
+  
+  iframeWrapper.appendChild(iframe);
+  container.appendChild(iframeWrapper);
+}
+
+function showNoImage(container) {
+  var txt = document.createElement("div");
+  txt.style.cssText = "position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--text-secondary);font-size:14px;";
+  txt.textContent = "📷 ไม่มีรูปภาพ";
+  container.appendChild(txt);
+}
+
+function renderAds(ads) {
+  var div = document.getElementById("ads");
+  div.innerHTML = "";
+
+  if (!ads || !ads.length) {
+    div.innerHTML = "<p style='text-align:center;color:var(--text-secondary);padding:40px;'>ไม่มีข้อมูลโฆษณา</p>";
+    return;
+  }
+
+  for (var i = 0; i < ads.length; i++) {
+    var ad = ads[i];
+    var fb = ad.postUrl && ad.postUrl.indexOf("http") === 0 ? ad.postUrl : "#";
+
+    var card = document.createElement("div");
+    card.className = "ad-card";
+    
+    var imageContainer = document.createElement("div");
+    imageContainer.className = "ad-image-container";
+
+    // Try to show image/video
+    if (ad.image_url) {
+      // Use image_url if available (faster and more reliable)
+      var img = document.createElement("img");
+      img.src = ad.image_url;
+      img.style.cssText = "width:100%;height:100%;object-fit:cover;";
+      img.alt = ad.name || "Ad image";
+      img.onerror = function() {
+        // Clear the image and try fallback
+        imageContainer.innerHTML = "";
+        // Fallback to Facebook embed if image fails to load
+        if (ad.effective_object_story_id) {
+          showFacebookEmbed(ad.effective_object_story_id, imageContainer);
+        } else {
+          showNoImage(imageContainer);
+        }
+      };
+      imageContainer.appendChild(img);
+    } else if (ad.effective_object_story_id) {
+      // Fallback to Facebook embed plugin
+      showFacebookEmbed(ad.effective_object_story_id, imageContainer);
+    } else {
+      showNoImage(imageContainer);
+    }
+    
+    var infoDiv = document.createElement("div");
+    infoDiv.className = "ad-info";
+    
+    var titleRow = document.createElement("div");
+    titleRow.style.cssText = "display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;";
+    
+    var title = document.createElement("h4");
+    title.textContent = ad.name || "-";
+    title.style.cssText = "margin: 0; flex: 1;";
+    
+    // Status Badge
+    var statusBadge = document.createElement("span");
+    statusBadge.className = "ad-status-badge";
+    var status = (ad.status || "UNKNOWN").toUpperCase();
+    var statusText = "";
+    var statusClass = "";
+    
+    if (status === "ACTIVE") {
+      statusText = "เปิดอยู่";
+      statusClass = "status-active";
+    } else if (status === "PAUSED") {
+      statusText = "พักไว้";
+      statusClass = "status-paused";
+    } else if (status === "DISABLED") {
+      statusText = "ปิดอยู่";
+      statusClass = "status-disabled";
+    } else if (status === "ARCHIVED") {
+      statusText = "เก็บไว้";
+      statusClass = "status-archived";
+    } else if (status === "ADSET_PAUSED" || status === "CAMPAIGN_PAUSED") {
+      statusText = "พักไว้";
+      statusClass = "status-paused";
+    } else {
+      statusText = status;
+      statusClass = "status-unknown";
+    }
+    
+    statusBadge.className = "ad-status-badge " + statusClass;
+    statusBadge.textContent = statusText;
+    
+    titleRow.appendChild(title);
+    titleRow.appendChild(statusBadge);
+    
+    var campaign = document.createElement("p");
+    campaign.innerHTML = '<span class="label">Campaign:</span> ' + (ad.campaign || "-");
+    
+    var adset = document.createElement("p");
+    adset.innerHTML = '<span class="label">Adset:</span> ' + (ad.adset || "-");
+    
+    var metricsDiv = document.createElement("div");
+    metricsDiv.className = "metrics";
+    
+    var metricsGrid = document.createElement("div");
+    metricsGrid.className = "metrics-grid-ad";
+    
+    var allAdMetricsData = {};
+    for (var key in selectedMetrics) {
+      if (selectedMetrics[key].show) {
+        var value = ad[key];
+        var displayValue = '';
+        
+        if (key === 'spend' || key.indexOf('cost_per') === 0 || key.indexOf('cpc') === 0 || key.indexOf('cpm') === 0 || key === 'cpp') {
+          displayValue = num(value);
+        } else if (key.indexOf('ctr') > -1 || key.indexOf('_rate') > -1) {
+          displayValue = num(value) + '%';
+        } else if (key === 'roas' || key.indexOf('_roas') > -1) {
+          displayValue = num(value) + 'x';
+        } else if (key.indexOf('_value') > -1) {
+          displayValue = num(value);
+        } else if (typeof value === 'number') {
+          displayValue = int(value);
+        } else {
+          displayValue = value || '-';
+        }
+        
+        allAdMetricsData[key] = displayValue;
+      }
+    }
+
+    for (var metricKey in allAdMetricsData) {
+      if (selectedMetrics[metricKey] && selectedMetrics[metricKey].show) {
+        var metricCard = document.createElement("div");
+        metricCard.className = "ad-metric-card";
+        
+        var config = selectedMetrics[metricKey];
+        
+        if (config.borderColor && config.borderColor !== 'none') {
+          metricCard.setAttribute('data-color', config.borderColor);
+        }
+        
+        metricCard.innerHTML = 
+          '<div class="label">' + (metricLabels[metricKey] || metricKey) + '</div>' +
+          '<div class="value">' + allAdMetricsData[metricKey] + '</div>';
+        metricsGrid.appendChild(metricCard);
+      }
+    }
+
+    metricsDiv.appendChild(metricsGrid);
+    infoDiv.appendChild(titleRow);
+    infoDiv.appendChild(campaign);
+    infoDiv.appendChild(adset);
+    infoDiv.appendChild(metricsDiv);
+
+    if (fb !== "#") {
+      var link = document.createElement("a");
+      link.className = "open-btn";
+      link.href = fb;
+      link.target = "_blank";
+      link.textContent = "ดูโพสต์บน Facebook";
+      infoDiv.appendChild(link);
+    }
+
+    card.appendChild(imageContainer);
+    card.appendChild(infoDiv);
+    div.appendChild(card);
+  }
+}
+
+function renderAudience(audienceData) {
+  if (!audienceData) return;
+  
+  // Reset sort state when rendering new data
+  tableSortState = {};
+  
+  currentAudience = {
+    demographics: audienceData.demographics || [],
+    regions: audienceData.regions || [],
+    devices: audienceData.devices || [],
+    placements: audienceData.placements || [],
+    detailed_targeting: audienceData.detailed_targeting || null
+  };
+  
+  renderAudienceSection('demographics', currentAudience.demographics);
+  renderAudienceSection('regions', currentAudience.regions);
+  renderAudienceSection('devices', currentAudience.devices);
+  renderAudienceSection('placements', currentAudience.placements);
+  
+  // Render Detailed Targeting
+  if (currentAudience.detailed_targeting) {
+    console.log('Rendering detailed targeting:', currentAudience.detailed_targeting);
+    console.log('Custom Audiences:', currentAudience.detailed_targeting.custom_audiences);
+    renderTargetingSection('interests', currentAudience.detailed_targeting.interests || []);
+    renderTargetingSection('behaviors', currentAudience.detailed_targeting.behaviors || []);
+    renderTargetingSection('demographics', currentAudience.detailed_targeting.demographics || []);
+    renderTargetingSection('custom_audiences', currentAudience.detailed_targeting.custom_audiences || []);
+  } else {
+    console.log('No detailed_targeting in currentAudience');
+  }
+}
+
+function renderAudienceSection(type, data) {
+  var boxId = 'audienceTable' + type.charAt(0).toUpperCase() + type.slice(1);
+  var box = document.getElementById(boxId);
+  
+  if (!box) return;
+  
+  if (!data.length) {
+    box.innerHTML = '<p style="text-align:center;color:var(--text-secondary);padding:20px;">ไม่มีข้อมูล</p>';
+    return;
+  }
+  
+  var html = '<div class="table-wrapper"><table><thead><tr>';
+  
+  var columns = [];
+  if (type === 'demographics') {
+    columns = [
+      { key: 'age', label: 'Age' },
+      { key: 'gender', label: 'Gender' }
+    ];
+  } else if (type === 'regions') {
+    columns = [{ key: 'region', label: 'Region' }];
+  } else if (type === 'devices') {
+    columns = [{ key: 'device', label: 'Device' }];
+  } else if (type === 'placements') {
+    columns = [
+      { key: 'publisher', label: 'Publisher' },
+      { key: 'position', label: 'Position' }
+    ];
+  }
+  
+  var tableId = 'audience_' + type;
+  var sortState = tableSortState[tableId] || {column: null, direction: null};
+  
+  columns.forEach(function(col) {
+    var sortClass = sortState.column === col.key ? 'sort-' + sortState.direction : '';
+    html += '<th class="sortable ' + sortClass + '" data-column="' + col.key + '" data-table="' + tableId + '" onclick="sortTable(\'' + tableId + '\', \'' + col.key + '\')">' + col.label + '</th>';
+  });
+  
+  // Add all selected metrics as columns
+  for (var key in audienceSelectedMetrics) {
+    if (audienceSelectedMetrics[key] && metricLabels[key]) {
+      var label = metricLabels[key];
+      var sortClass = sortState.column === key ? 'sort-' + sortState.direction : '';
+      var columnLabel = '';
+      // Format labels for currency/metrics
+      if (key === 'spend' || key.indexOf('cost_per') === 0 || key.indexOf('cpc') === 0 || key.indexOf('cpm') === 0 || key === 'cpp' || key.indexOf('_value') > -1) {
+        columnLabel = label + ' (฿)';
+      } else if (key.indexOf('ctr') > -1 || key.indexOf('_rate') > -1) {
+        columnLabel = label + ' (%)';
+      } else if (key === 'roas' || key.indexOf('_roas') > -1) {
+        columnLabel = label + ' (x)';
+      } else {
+        columnLabel = label;
+      }
+      html += '<th class="sortable ' + sortClass + '" data-column="' + key + '" data-table="' + tableId + '" onclick="sortTable(\'' + tableId + '\', \'' + key + '\')">' + columnLabel + '</th>';
+    }
+  }
+  
+  html += '</tr></thead><tbody>';
+  
+  var maxRows = type === 'regions' ? 20 : data.length;
+  
+  for (var i = 0; i < Math.min(maxRows, data.length); i++) {
+    var row = data[i];
+    html += '<tr>';
+    
+    if (type === 'demographics') {
+      var genderIcon = row.gender === 'male' ? '👨 ' : row.gender === 'female' ? '👩 ' : '👤 ';
+      html += '<td>' + (row.age || '-') + '</td>';
+      html += '<td>' + genderIcon + (row.gender || '-') + '</td>';
+    } else if (type === 'regions') {
+      html += '<td>' + (row.region || '-') + '</td>';
+    } else if (type === 'devices') {
+      var deviceName = (row.device || '-').toLowerCase();
+      var deviceIcon = deviceName.indexOf('mobile') > -1 ? '📱 ' : 
+                       deviceName.indexOf('desktop') > -1 ? '💻 ' : 
+                       deviceName.indexOf('tablet') > -1 ? '📲 ' : '🖥️ ';
+      html += '<td>' + deviceIcon + (row.device || '-') + '</td>';
+    } else if (type === 'placements') {
+      var pubName = (row.publisher || '-').toLowerCase();
+      var platformIcon = pubName.indexOf('facebook') > -1 ? '📘 ' : 
+                        pubName.indexOf('instagram') > -1 ? '📸 ' : 
+                        pubName.indexOf('messenger') > -1 ? '💬 ' : 
+                        pubName.indexOf('audience_network') > -1 ? '🌐 ' : '📱 ';
+      html += '<td>' + platformIcon + (row.publisher || '-') + '</td>';
+      html += '<td>' + (row.position || '-') + '</td>';
+    }
+    
+    // Display all selected metrics
+    for (var key in audienceSelectedMetrics) {
+      if (audienceSelectedMetrics[key] && row[key] !== undefined) {
+        var value = row[key];
+        var displayValue = '';
+        
+        if (key === 'spend' || key.indexOf('cost_per') === 0 || key.indexOf('cpc') === 0 || key.indexOf('cpm') === 0 || key === 'cpp') {
+          displayValue = Number(value || 0).toFixed(2);
+        } else if (key.indexOf('ctr') > -1 || key.indexOf('_rate') > -1) {
+          displayValue = Number(value || 0).toFixed(2);
+        } else if (key === 'roas' || key.indexOf('_roas') > -1) {
+          displayValue = Number(value || 0).toFixed(2);
+        } else if (key.indexOf('_value') > -1) {
+          displayValue = Number(value || 0).toFixed(2);
+        } else if (typeof value === 'number') {
+          displayValue = Number(value || 0).toLocaleString();
+        } else {
+          displayValue = value || '-';
+        }
+        
+        html += '<td>' + displayValue + '</td>';
+      }
+    }
+    
+    html += '</tr>';
+  }
+  
+  html += '</tbody></table></div>';
+  box.innerHTML = html;
+}
+
+function renderTargetingSection(type, data) {
+  // Convert type to camelCase for box ID
+  var boxId = 'targetingTable';
+  var parts = type.split('_');
+  for (var i = 0; i < parts.length; i++) {
+    boxId += parts[i].charAt(0).toUpperCase() + parts[i].slice(1);
+  }
+  var box = document.getElementById(boxId);
+  
+  console.log('Rendering ' + type + ' to box: ' + boxId, data ? data.length : 0);
+  
+  if (!box) return;
+  
+  if (!data || !data.length) {
+    box.innerHTML = '<p style="text-align:center;color:var(--text-secondary);padding:20px;">ไม่มีข้อมูล</p>';
+    return;
+  }
+  
+  var tableId = 'targeting_' + type;
+  var sortState = tableSortState[tableId] || {column: null, direction: null};
+  
+  var html = '<div class="table-wrapper"><table><thead><tr>';
+  
+  // Name column
+  var nameSortClass = sortState.column === 'name' ? 'sort-' + sortState.direction : '';
+  html += '<th class="sortable ' + nameSortClass + '" data-column="name" data-table="' + tableId + '" onclick="sortTable(\'' + tableId + '\', \'name\')">Name</th>';
+  
+  // Add all selected metrics as columns
+  for (var key in audienceSelectedMetrics) {
+    if (audienceSelectedMetrics[key] && metricLabels[key]) {
+      var label = metricLabels[key];
+      var sortClass = sortState.column === key ? 'sort-' + sortState.direction : '';
+      var columnLabel = '';
+      // Format labels for currency/metrics
+      if (key === 'spend' || key.indexOf('cost_per') === 0 || key.indexOf('cpc') === 0 || key.indexOf('cpm') === 0 || key === 'cpp' || key.indexOf('_value') > -1) {
+        columnLabel = label + ' (฿)';
+      } else if (key.indexOf('ctr') > -1 || key.indexOf('_rate') > -1) {
+        columnLabel = label + ' (%)';
+      } else if (key === 'roas' || key.indexOf('_roas') > -1) {
+        columnLabel = label + ' (x)';
+      } else {
+        columnLabel = label;
+      }
+      html += '<th class="sortable ' + sortClass + '" data-column="' + key + '" data-table="' + tableId + '" onclick="sortTable(\'' + tableId + '\', \'' + key + '\')">' + columnLabel + '</th>';
+    }
+  }
+  
+  html += '</tr></thead><tbody>';
+  
+  for (var i = 0; i < data.length; i++) {
+    var row = data[i];
+    html += '<tr>';
+    
+    // Name
+    html += '<td>' + (row.name || '-') + '</td>';
+    
+    // Display all selected metrics
+    for (var key in audienceSelectedMetrics) {
+      if (audienceSelectedMetrics[key] && row[key] !== undefined) {
+        var value = row[key];
+        var displayValue = '';
+        
+        if (key === 'spend' || key.indexOf('cost_per') === 0 || key.indexOf('cpc') === 0 || key.indexOf('cpm') === 0 || key === 'cpp') {
+          displayValue = Number(value || 0).toFixed(2);
+        } else if (key.indexOf('ctr') > -1 || key.indexOf('_rate') > -1) {
+          displayValue = Number(value || 0).toFixed(2);
+        } else if (key === 'roas' || key.indexOf('_roas') > -1) {
+          displayValue = Number(value || 0).toFixed(2);
+        } else if (key.indexOf('_value') > -1) {
+          displayValue = Number(value || 0).toFixed(2);
+        } else if (typeof value === 'number') {
+          displayValue = Number(value || 0).toLocaleString();
+        } else {
+          displayValue = value || '-';
+        }
+        
+        html += '<td>' + displayValue + '</td>';
+      }
+    }
+    
+    html += '</tr>';
+  }
+  
+  html += '</tbody></table></div>';
+  box.innerHTML = html;
+}
+
+function sortTable(tableId, column) {
+  var sortState = tableSortState[tableId] || {column: null, direction: null};
+  
+  // Toggle sort direction: null -> asc -> desc -> null
+  if (sortState.column === column) {
+    if (sortState.direction === 'asc') {
+      sortState.direction = 'desc';
+    } else if (sortState.direction === 'desc') {
+      sortState.column = null;
+      sortState.direction = null;
+    } else {
+      sortState.direction = 'asc';
+    }
+  } else {
+    sortState.column = column;
+    sortState.direction = 'asc';
+  }
+  
+  tableSortState[tableId] = sortState;
+  
+  // Determine which table and data to sort
+  var parts = tableId.split('_');
+  var tableType = parts[0]; // 'audience' or 'targeting'
+  var type = parts.slice(1).join('_'); // 'demographics', 'regions', 'custom_audiences', etc.
+  
+  var data = [];
+  if (tableType === 'audience') {
+    if (!currentAudience) return;
+    data = (currentAudience[type] || []).slice();
+    if (sortState.column && sortState.direction) {
+      data.sort(function(a, b) {
+        var valA = a[sortState.column];
+        var valB = b[sortState.column];
+        
+        // Handle string comparison for name, age, gender, etc.
+        if (typeof valA === 'string' || typeof valB === 'string') {
+          valA = String(valA || '').toLowerCase();
+          valB = String(valB || '').toLowerCase();
+          if (sortState.direction === 'asc') {
+            return valA < valB ? -1 : valA > valB ? 1 : 0;
+          } else {
+            return valA > valB ? -1 : valA < valB ? 1 : 0;
+          }
+        }
+        
+        // Handle numeric comparison
+        valA = parseFloat(valA) || 0;
+        valB = parseFloat(valB) || 0;
+        return sortState.direction === 'asc' ? valA - valB : valB - valA;
+      });
+    }
+    renderAudienceSection(type, data);
+  } else if (tableType === 'targeting') {
+    if (!currentAudience || !currentAudience.detailed_targeting) return;
+    data = (currentAudience.detailed_targeting[type] || []).slice();
+    if (sortState.column && sortState.direction) {
+      data.sort(function(a, b) {
+        var valA = a[sortState.column];
+        var valB = b[sortState.column];
+        
+        // Handle string comparison for name
+        if (sortState.column === 'name' || typeof valA === 'string' || typeof valB === 'string') {
+          valA = String(valA || '').toLowerCase();
+          valB = String(valB || '').toLowerCase();
+          if (sortState.direction === 'asc') {
+            return valA < valB ? -1 : valA > valB ? 1 : 0;
+          } else {
+            return valA > valB ? -1 : valA < valB ? 1 : 0;
+          }
+        }
+        
+        // Handle numeric comparison
+        valA = parseFloat(valA) || 0;
+        valB = parseFloat(valB) || 0;
+        return sortState.direction === 'asc' ? valA - valB : valB - valA;
+      });
+    }
+    renderTargetingSection(type, data);
+  }
+}
+
+function exportTableToCSV(containerId, tableName) {
+  var container = document.getElementById(containerId);
+  if (!container) {
+    alert('ไม่พบตารางข้อมูล');
+    return;
+  }
+  
+  var table = container.querySelector('table');
+  if (!table) {
+    alert('ไม่พบข้อมูลในตาราง');
+    return;
+  }
+  
+  var rows = [];
+  var headers = [];
+  
+  // Get headers from thead
+  var thead = table.querySelector('thead');
+  if (thead) {
+    var headerRow = thead.querySelector('tr');
+    if (headerRow) {
+      var headerCells = headerRow.querySelectorAll('th');
+      headerCells.forEach(function(cell) {
+        var text = cell.textContent.trim();
+        // Remove sort arrows (↕, ↑, ↓)
+        text = text.replace(/[\u2191\u2193\u2195]/g, '').trim();
+        headers.push(text);
+      });
+    }
+  }
+  
+  // Get data from tbody
+  var tbody = table.querySelector('tbody');
+  if (tbody) {
+    var dataRows = tbody.querySelectorAll('tr');
+    dataRows.forEach(function(row) {
+      var cells = row.querySelectorAll('td');
+      var rowData = [];
+      cells.forEach(function(cell) {
+        var text = cell.textContent.trim();
+        // Remove emojis and icons
+        text = text.replace(/[\u{1F300}-\u{1F9FF}]/gu, '').trim();
+        // Escape quotes and commas for CSV
+        if (text.indexOf(',') !== -1 || text.indexOf('"') !== -1 || text.indexOf('\n') !== -1) {
+          text = '"' + text.replace(/"/g, '""') + '"';
+        }
+        rowData.push(text);
+      });
+      rows.push(rowData);
+    });
+  }
+  
+  if (headers.length === 0 && rows.length === 0) {
+    alert('ไม่มีข้อมูลให้ Export');
+    return;
+  }
+  
+  // Build CSV content
+  var csvContent = '';
+  
+  // Add headers
+  if (headers.length > 0) {
+    csvContent += headers.map(function(h) {
+      if (h.indexOf(',') !== -1 || h.indexOf('"') !== -1) {
+        return '"' + h.replace(/"/g, '""') + '"';
+      }
+      return h;
+    }).join(',') + '\n';
+  }
+  
+  // Add data rows
+  rows.forEach(function(row) {
+    csvContent += row.join(',') + '\n';
+  });
+  
+  // Create download link
+  var blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' }); // BOM for Excel UTF-8 support
+  var link = document.createElement('a');
+  var url = URL.createObjectURL(blob);
+  
+  // Generate filename with date
+  var now = new Date();
+  var dateStr = now.getFullYear() + '-' + 
+                String(now.getMonth() + 1).padStart(2, '0') + '-' + 
+                String(now.getDate()).padStart(2, '0') + '_' +
+                String(now.getHours()).padStart(2, '0') + 
+                String(now.getMinutes()).padStart(2, '0');
+  var filename = tableName + '_' + dateStr + '.csv';
+  
+  link.setAttribute('href', url);
+  link.setAttribute('download', filename);
+  link.style.visibility = 'hidden';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  
+  console.log('✅ Exported CSV: ' + filename);
+}
+
+// API Base URL - เปลี่ยนเป็น server URL ของคุณ
+var API_BASE_URL = 'http://localhost:3000/api';
+
+// Authentication state
+var authToken = null;
+var currentUser = null;
+var isLoginMode = true;
+
+// Check authentication on page load
+function checkAuth() {
+  authToken = localStorage.getItem('authToken');
+  var savedUser = localStorage.getItem('currentUser');
+  
+  if (authToken && savedUser) {
+    try {
+      currentUser = JSON.parse(savedUser);
+      // Verify token is still valid by checking user profile
+      verifyToken();
+    } catch (e) {
+      console.error('Error parsing user data:', e);
+      clearAuth();
+      showAuthModal();
+    }
+  } else {
+    showAuthModal();
+  }
+}
+
+// Verify token by checking user profile
+function verifyToken() {
+  fetch(API_BASE_URL + '/users/profile', {
+    headers: {
+      'Authorization': 'Bearer ' + authToken
+    }
+  })
+  .then(function(response) {
+    if (!response.ok) {
+      throw new Error('Token invalid');
+    }
+    return response.json();
+  })
+  .then(function(data) {
+    if (data.user) {
+      currentUser = data.user;
+      localStorage.setItem('currentUser', JSON.stringify(currentUser));
+      showDashboard();
+      // Check license/subscription
+      checkLicenseOrSubscription();
+    } else {
+      throw new Error('No user data');
+    }
+  })
+  .catch(function(error) {
+    console.error('Token verification failed:', error);
+    clearAuth();
+    showAuthModal();
+  });
+}
+
+// Check license or subscription
+function checkLicenseOrSubscription() {
+  if (!currentUser || !currentUser.userId) return;
+  
+  // Check subscription first
+  fetch(API_BASE_URL + '/subscriptions/user/' + currentUser.userId, {
+    headers: {
+      'Authorization': 'Bearer ' + authToken
+    }
+  })
+  .then(function(response) {
+    if (response.ok) {
+      return response.json();
+    }
+    return null;
+  })
+  .then(function(data) {
+    if (data && data.subscription && data.subscription.status === 'active') {
+      console.log('✅ Active subscription found');
+      return;
+    }
+    
+    // Check license if no active subscription
+    fetch(API_BASE_URL + '/licenses/user/' + currentUser.userId, {
+      headers: {
+        'Authorization': 'Bearer ' + authToken
+      }
+    })
+    .then(function(response) {
+      if (response.ok) {
+        return response.json();
+      }
+      return null;
+    })
+    .then(function(licenseData) {
+      if (licenseData && licenseData.license && licenseData.license.status === 'active') {
+        console.log('✅ Active license found');
+      } else {
+        console.warn('⚠️ No active license or subscription found');
+        // Show warning but allow access (can be restricted later)
+        showMessage('warning', 'ไม่มี License หรือ Subscription ที่ Active - กรุณาติดต่อ Admin');
+      }
+    })
+    .catch(function(error) {
+      console.warn('License check failed:', error);
+    });
+  })
+  .catch(function(error) {
+    console.warn('Subscription check failed:', error);
+  });
+}
+
+// Show auth modal
+function showAuthModal() {
+  document.getElementById('authModal').style.display = 'flex';
+  document.getElementById('dashboardContainer').style.display = 'none';
+  isLoginMode = true;
+  updateAuthModalUI();
+}
+
+// Close auth modal
+function closeAuthModal() {
+  // Don't allow closing if not authenticated
+  if (!authToken) {
+    return;
+  }
+  document.getElementById('authModal').style.display = 'none';
+}
+
+// Show dashboard
+function showDashboard() {
+  document.getElementById('authModal').style.display = 'none';
+  document.getElementById('dashboardContainer').style.display = 'block';
+  if (currentUser && currentUser.email) {
+    document.getElementById('userEmailDisplay').textContent = currentUser.email;
+  }
+  // Check Facebook connection status
+  checkFacebookStatus();
+}
+
+// Clear authentication
+function clearAuth() {
+  authToken = null;
+  currentUser = null;
+  localStorage.removeItem('authToken');
+  localStorage.removeItem('currentUser');
+}
+
+// Logout
+function logout() {
+  if (authToken) {
+    // Call logout API (optional)
+    fetch(API_BASE_URL + '/users/logout', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + authToken,
+        'Content-Type': 'application/json'
+      }
+    }).catch(function(error) {
+      console.warn('Logout API call failed:', error);
+    });
+  }
+  
+  clearAuth();
+  showAuthModal();
+}
+
+// Toggle auth mode (Login/Register)
+function toggleAuthMode() {
+  isLoginMode = !isLoginMode;
+  updateAuthModalUI();
+}
+
+// Update auth modal UI
+function updateAuthModalUI() {
+  var title = document.getElementById('authModalTitle');
+  var submitBtn = document.getElementById('authSubmitBtn');
+  var switchBtn = document.getElementById('authSwitchBtn');
+  var messageDiv = document.getElementById('authModalMessage');
+  
+  messageDiv.className = '';
+  messageDiv.style.display = 'none';
+  messageDiv.textContent = '';
+  
+  if (isLoginMode) {
+    title.textContent = 'เข้าสู่ระบบ';
+    submitBtn.textContent = 'เข้าสู่ระบบ';
+    switchBtn.textContent = 'สมัครสมาชิก';
+  } else {
+    title.textContent = 'สมัครสมาชิก';
+    submitBtn.textContent = 'สมัครสมาชิก';
+    switchBtn.textContent = 'เข้าสู่ระบบ';
+  }
+}
+
+// Show message in auth modal
+function showMessage(type, message) {
+  var messageDiv = document.getElementById('authModalMessage');
+  messageDiv.className = type;
+  messageDiv.textContent = message;
+  messageDiv.style.display = 'block';
+}
+
+// Handle auth form submission (will be called in main DOMContentLoaded)
+function setupAuthForm() {
+  var authForm = document.getElementById('authForm');
+  if (authForm) {
+    authForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      var email = document.getElementById('authEmail').value;
+      var password = document.getElementById('authPassword').value;
+      
+      if (!email || !password) {
+        showMessage('error', 'กรุณากรอกอีเมลและรหัสผ่าน');
+        return;
+      }
+      
+      var endpoint = isLoginMode ? '/users/login' : '/users/register';
+      var submitBtn = document.getElementById('authSubmitBtn');
+      var originalText = submitBtn.textContent;
+      
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'กำลังดำเนินการ...';
+      
+      fetch(API_BASE_URL + endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: email,
+          password: password
+        })
+      })
+      .then(function(response) {
+        return response.json().then(function(data) {
+          if (!response.ok) {
+            throw new Error(data.error ? data.error.message : 'Request failed');
+          }
+          return data;
+        });
+      })
+      .then(function(data) {
+        if (isLoginMode) {
+          // Login success
+          authToken = data.token;
+          currentUser = data.user;
+          localStorage.setItem('authToken', authToken);
+          localStorage.setItem('currentUser', JSON.stringify(currentUser));
+          
+          showMessage('success', 'เข้าสู่ระบบสำเร็จ!');
+          setTimeout(function() {
+            showDashboard();
+            checkLicenseOrSubscription();
+            // Load dashboard data
+            fetchAll("last_7d");
+          }, 500);
+        } else {
+          // Register success
+          showMessage('success', 'สมัครสมาชิกสำเร็จ! กรุณาเข้าสู่ระบบ');
+          setTimeout(function() {
+            isLoginMode = true;
+            updateAuthModalUI();
+            document.getElementById('authEmail').value = email;
+            document.getElementById('authPassword').value = '';
+          }, 1500);
+        }
+      })
+      .catch(function(error) {
+        console.error('Auth error:', error);
+        showMessage('error', error.message || 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง');
+      })
+      .finally(function() {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+      });
+    });
+  }
+}
+
+// Get auth headers for API calls
+function getAuthHeaders() {
+  var headers = {
+    'Content-Type': 'application/json'
+  };
+  
+  if (authToken) {
+    headers['Authorization'] = 'Bearer ' + authToken;
+  }
+  
+  return headers;
+}
+
+// Check Facebook connection status
+function checkFacebookStatus() {
+  if (!authToken) return;
+  
+  fetch(API_BASE_URL + '/facebook/status', {
+    headers: getAuthHeaders()
+  })
+  .then(function(response) {
+    if (!response.ok) {
+      throw new Error('Failed to check Facebook status');
+    }
+    return response.json();
+  })
+  .then(function(data) {
+    if (data.facebook && data.facebook.connected) {
+      // Facebook is connected
+      document.getElementById('facebookConnectBtn').style.display = 'none';
+      document.getElementById('facebookStatus').style.display = 'inline';
+      
+      // Load ad accounts
+      loadAdAccounts();
+    } else {
+      // Facebook is not connected
+      document.getElementById('facebookConnectBtn').style.display = 'inline';
+      document.getElementById('facebookStatus').style.display = 'none';
+      document.getElementById('adAccountSelect').style.display = 'none';
+    }
+  })
+  .catch(function(error) {
+    console.warn('Facebook status check failed:', error);
+    document.getElementById('facebookConnectBtn').style.display = 'inline';
+    document.getElementById('facebookStatus').style.display = 'none';
+  });
+}
+
+// Connect Facebook using popup
+function connectFacebook() {
+  if (!authToken) {
+    showMessage('error', 'กรุณาเข้าสู่ระบบก่อน');
+    return;
+  }
+  
+  // First, get Facebook App ID from backend
+  fetch(API_BASE_URL + '/facebook/app-id', {
+    headers: getAuthHeaders()
+  })
+  .then(function(response) {
+    return response.json().then(function(data) {
+      if (!response.ok) {
+        throw new Error(data.error ? data.error.message : 'Failed to get Facebook App ID');
+      }
+      return data;
+    });
+  })
+  .then(function(data) {
+    if (!data.appId) {
+      throw new Error('Facebook App ID not configured. Please contact Admin to set FACEBOOK_APP_ID and FACEBOOK_APP_SECRET');
+    }
+    
+    // Wait for Facebook SDK to be ready, then init and login
+    waitForFB(function() {
+      // Initialize Facebook SDK with App ID
+      initFacebookSDK(data.appId)
+        .then(function() {
+          // Wait a bit more to ensure init is fully complete
+          setTimeout(function() {
+            // Check if FB is ready
+            if (!window.FB || typeof window.FB.login !== 'function') {
+              throw new Error('Facebook SDK not ready. Please refresh the page.');
+            }
+            
+            // Check if we're on file:// protocol (not supported)
+            if (window.location.protocol === 'file:') {
+              throw new Error('กรุณาเปิดหน้าเว็บผ่าน HTTP Server (http://localhost:3000/index.html) ไม่ใช่เปิดไฟล์โดยตรง');
+            }
+            
+            // Check if we're on HTTPS or localhost (HTTP allowed for localhost)
+            var isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+            var isHTTPS = window.location.protocol === 'https:';
+            
+            if (!isHTTPS && !isLocalhost) {
+              throw new Error('Facebook Login requires HTTPS. Please use HTTPS or localhost for development.');
+            }
+            
+            // Use FB.login() with popup
+            window.FB.login(function(response) {
+              if (response.authResponse) {
+              // User authorized, send access token to backend
+              var accessToken = response.authResponse.accessToken;
+              
+              // Send token to backend for exchange and storage
+              fetch(API_BASE_URL + '/facebook/connect', {
+                method: 'POST',
+                headers: getAuthHeaders(),
+                body: JSON.stringify({
+                  accessToken: accessToken
+                })
+              })
+              .then(function(response) {
+                return response.json().then(function(data) {
+                  if (!response.ok) {
+                    throw new Error(data.error ? data.error.message : 'Failed to connect Facebook');
+                  }
+                  return data;
+                });
+              })
+              .then(function(data) {
+                console.log('Facebook connected:', data);
+                showMessage('success', 'เชื่อมต่อ Facebook สำเร็จ! พบ ' + (data.adAccounts ? data.adAccounts.length : 0) + ' Ad Account(s)');
+                
+                // Reload Facebook status and ad accounts
+                setTimeout(function() {
+                  checkFacebookStatus();
+                  if (lastData) {
+                    fetchAll(lastPreset, lastSince, lastUntil, true);
+                  }
+                }, 1000);
+              })
+              .catch(function(error) {
+                console.error('Facebook connection error:', error);
+                showMessage('error', 'เกิดข้อผิดพลาดในการเชื่อมต่อ Facebook: ' + error.message);
+              });
+              } else {
+                // User cancelled or didn't authorize
+                console.log('User cancelled Facebook login');
+                showMessage('warning', 'ยกเลิกการเชื่อมต่อ Facebook');
+              }
+            }, {
+              scope: 'ads_read,ads_management,business_management',
+              return_scopes: true
+            });
+          }, 200); // Wait 200ms after init before calling login
+        })
+        .catch(function(error) {
+          console.error('Facebook SDK init error:', error);
+          showMessage('error', 'เกิดข้อผิดพลาดในการเริ่มต้น Facebook SDK: ' + error.message);
+        });
+    });
+  })
+  .catch(function(error) {
+    console.error('Facebook OAuth error:', error);
+    
+    // Show more helpful error message
+    var errorMessage = error.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ Facebook';
+    
+    // Check if it's a configuration error
+    if (errorMessage.includes('not configured') || errorMessage.includes('Facebook App ID')) {
+      errorMessage = 'Facebook OAuth ยังไม่ได้ตั้งค่า - กรุณาติดต่อ Admin เพื่อตั้งค่า FACEBOOK_APP_ID และ FACEBOOK_APP_SECRET';
+    }
+    
+    alert(errorMessage);
+  });
+}
+
+// Load ad accounts
+function loadAdAccounts() {
+  if (!authToken) return;
+  
+  fetch(API_BASE_URL + '/facebook/ad-accounts', {
+    headers: getAuthHeaders()
+  })
+  .then(function(response) {
+    if (!response.ok) {
+      throw new Error('Failed to load ad accounts');
+    }
+    return response.json();
+  })
+  .then(function(data) {
+    if (data.adAccounts && data.adAccounts.length > 0) {
+      var select = document.getElementById('adAccountSelect');
+      select.innerHTML = '<option value="">เลือก Ad Account...</option>';
+      
+      data.adAccounts.forEach(function(account) {
+        var option = document.createElement('option');
+        option.value = account.id;
+        option.textContent = account.name + ' (' + account.account_id + ')';
+        select.appendChild(option);
+      });
+      
+      select.style.display = 'inline-block';
+      
+      // Get current selected ad account
+      fetch(API_BASE_URL + '/facebook/status', {
+        headers: getAuthHeaders()
+      })
+      .then(function(response) {
+        return response.json();
+      })
+      .then(function(statusData) {
+        if (statusData.facebook && statusData.facebook.selectedAdAccountId) {
+          select.value = statusData.facebook.selectedAdAccountId;
+        } else if (data.adAccounts.length > 0) {
+          // Auto-select first account if none selected
+          selectAdAccount(data.adAccounts[0].id);
+        }
+      })
+      .catch(function(error) {
+        console.warn('Failed to get selected ad account:', error);
+      });
+    } else {
+      document.getElementById('adAccountSelect').style.display = 'none';
+    }
+  })
+  .catch(function(error) {
+    console.warn('Failed to load ad accounts:', error);
+    document.getElementById('adAccountSelect').style.display = 'none';
+  });
+}
+
+// Select ad account
+function selectAdAccount(accountId) {
+  if (!authToken) return;
+  
+  var select = document.getElementById('adAccountSelect');
+  var selectedId = accountId || select.value;
+  
+  if (!selectedId) return;
+  
+  fetch(API_BASE_URL + '/facebook/select-ad-account', {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({
+      adAccountId: selectedId
+    })
+  })
+  .then(function(response) {
+    if (!response.ok) {
+      throw new Error('Failed to select ad account');
+    }
+    return response.json();
+  })
+  .then(function(data) {
+    console.log('Ad Account selected:', data);
+    // Reload dashboard data with new ad account
+    fetchAll(lastPreset, lastSince, lastUntil, true);
+  })
+  .catch(function(error) {
+    console.error('Failed to select ad account:', error);
+    alert('เกิดข้อผิดพลาดในการเลือก Ad Account: ' + error.message);
+  });
+}
+
+// Check for OAuth callback parameters
+function checkOAuthCallback() {
+  var urlParams = new URLSearchParams(window.location.search);
+  var facebookConnected = urlParams.get('facebook_connected');
+  var facebookError = urlParams.get('facebook_error');
+  var adAccountsCount = urlParams.get('ad_accounts');
+  
+  if (facebookConnected === 'true') {
+    // Remove query parameters
+    window.history.replaceState({}, document.title, window.location.pathname);
+    
+    // Show success message
+    if (adAccountsCount) {
+      showMessage('success', 'เชื่อมต่อ Facebook สำเร็จ! พบ ' + adAccountsCount + ' Ad Account(s)');
+    } else {
+      showMessage('success', 'เชื่อมต่อ Facebook สำเร็จ!');
+    }
+    
+    // Reload Facebook status and ad accounts
+    setTimeout(function() {
+      checkFacebookStatus();
+      if (lastData) {
+        fetchAll(lastPreset, lastSince, lastUntil, true);
+      }
+    }, 1000);
+  } else if (facebookError) {
+    // Remove query parameters
+    window.history.replaceState({}, document.title, window.location.pathname);
+    
+    // Show error message
+    showMessage('error', 'เกิดข้อผิดพลาดในการเชื่อมต่อ Facebook: ' + decodeURIComponent(facebookError));
+  }
+}
+
+function fetchAll(preset, since, until, noCache) {
+  lastPreset = preset || 'last_7d';
+  lastSince = since || '';
+  lastUntil = until || '';
+  
+  console.log('🔄 Fetching data:', { preset: lastPreset, since: lastSince, until: lastUntil, noCache: noCache });
+  
+  showLoadingState(true);
+  
+  // Build query parameters
+  var params = new URLSearchParams();
+  params.append('preset', lastPreset);
+  if (lastSince) params.append('since', lastSince);
+  if (lastUntil) params.append('until', lastUntil);
+  if (noCache) params.append('noCache', 'true');
+  
+  var url = API_BASE_URL + '/ads?' + params.toString();
+  
+  console.log('📡 Fetching from:', url);
+  
+  // Fetch ads data
+  fetch(url, {
+    headers: getAuthHeaders()
+  })
+    .then(function(response) {
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          // Token expired or unauthorized
+          clearAuth();
+          showAuthModal();
+          throw new Error('กรุณาเข้าสู่ระบบใหม่');
+        }
+        throw new Error('HTTP error! status: ' + response.status);
+      }
+      return response.json();
+    })
+    .then(function(data) {
+      console.log('✅ Ads data received:', data);
+      
+      // Fetch audience data
+      var audienceUrl = API_BASE_URL + '/audience?' + params.toString() + '&breakdown=age,gender,region,device,placement';
+      console.log('📡 Fetching audience from:', audienceUrl);
+      
+      return fetch(audienceUrl, {
+        headers: getAuthHeaders()
+      })
+        .then(function(response) {
+          if (!response.ok) {
+            if (response.status === 401 || response.status === 403) {
+              clearAuth();
+              showAuthModal();
+              throw new Error('กรุณาเข้าสู่ระบบใหม่');
+            }
+            throw new Error('HTTP error! status: ' + response.status);
+          }
+          return response.json();
+        })
+        .then(function(audienceData) {
+          console.log('✅ Audience data received:', audienceData);
+          
+          // Fetch detailed targeting
+          var targetingUrl = API_BASE_URL + '/audience/detailed-targeting?' + params.toString();
+          console.log('📡 Fetching detailed targeting from:', targetingUrl);
+          
+          return fetch(targetingUrl, {
+            headers: getAuthHeaders()
+          })
+            .then(function(response) {
+              if (!response.ok) {
+                console.warn('⚠️ Failed to fetch detailed targeting');
+                return null;
+              }
+              return response.json();
+            })
+            .then(function(targetingData) {
+              console.log('✅ Detailed targeting received:', targetingData);
+              
+              // Combine all data
+              var combinedData = {
+                ads: data.ads || [],
+                total: data.total || {},
+                since: data.since || lastSince,
+                until: data.until || lastUntil,
+                audience: {
+                  demographics: audienceData.demographics || [],
+                  regions: audienceData.regions || [],
+                  devices: audienceData.devices || [],
+                  placements: audienceData.placements || [],
+                  detailed_targeting: targetingData || null
+                }
+              };
+              
+              lastData = combinedData;
+              renderDashboard(combinedData);
+              showLoadingState(false);
+            })
+            .catch(function(error) {
+              console.warn('⚠️ Error fetching detailed targeting:', error);
+              
+              // Continue without detailed targeting
+              var combinedData = {
+                ads: data.ads || [],
+                total: data.total || {},
+                since: data.since || lastSince,
+                until: data.until || lastUntil,
+                audience: {
+                  demographics: audienceData.demographics || [],
+                  regions: audienceData.regions || [],
+                  devices: audienceData.devices || [],
+                  placements: audienceData.placements || [],
+                  detailed_targeting: null
+                }
+              };
+              
+              lastData = combinedData;
+              renderDashboard(combinedData);
+              showLoadingState(false);
+            });
+        })
+        .catch(function(error) {
+          console.warn('⚠️ Error fetching audience:', error);
+          
+          // Continue without audience data
+          var combinedData = {
+            ads: data.ads || [],
+            total: data.total || {},
+            since: data.since || lastSince,
+            until: data.until || lastUntil,
+            audience: null
+          };
+          
+          lastData = combinedData;
+          renderDashboard(combinedData);
+          showLoadingState(false);
+        });
+    })
+    .catch(function(error) {
+      console.error('❌ Error fetching data:', error);
+      showLoadingState(false);
+      document.getElementById('ads').innerHTML = 
+        '<p style="text-align:center;color:var(--accent-red);padding:40px;">เกิดข้อผิดพลาด: ' + error.message + '<br><br>ตรวจสอบว่า Server ทำงานอยู่ที่ ' + API_BASE_URL + '</p>';
+    });
+}
+
+function showLoadingState(show) {
+  var adsDiv = document.getElementById('ads');
+  var summaryDiv = document.getElementById('summary');
+  
+  if (show) {
+    adsDiv.innerHTML = '<p style="text-align:center;color:var(--primary);padding:40px;">⏳ กำลังโหลดข้อมูล...</p>';
+    summaryDiv.innerHTML = '<p style="text-align:center;color:var(--primary);grid-column:1/-1;padding:40px;">⏳ กำลังโหลด...</p>';
+  }
+}
+</script>
+</body>
+</html>

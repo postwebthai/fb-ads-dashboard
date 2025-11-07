@@ -1,0 +1,37 @@
+# systemd Service File for Facebook Ads Dashboard
+# Copy this file to /etc/systemd/system/fb-ads-dashboard.service
+# Then run: sudo systemctl enable fb-ads-dashboard && sudo systemctl start fb-ads-dashboard
+
+[Unit]
+Description=Facebook Ads Dashboard API Server
+Documentation=https://github.com/your-repo/fb-ads-dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=your-user
+Group=your-group
+WorkingDirectory=/path/to/DashBoard/server
+Environment=NODE_ENV=production
+EnvironmentFile=/path/to/DashBoard/server/.env
+ExecStart=/usr/bin/node /path/to/DashBoard/server/server.js
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fb-ads-dashboard
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/path/to/DashBoard/server/logs
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+[Install]
+WantedBy=multi-user.target
+
