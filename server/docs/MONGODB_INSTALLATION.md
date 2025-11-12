@@ -3,6 +3,12 @@ info_db_user
 BtqzEAlT6BsNsPij
 mongodb+srv://info_db_user:BtqzEAlT6BsNsPij@cluster.ghnvokp.mongodb.net/
 
+Sv.plearnweb.com
+147.50.254.38
+Ssh port : 22
+User : root
+Password : MTgBs4T6AH45LF
+
 
 # 🗄️ คู่มือการติดตั้ง MongoDB อย่างละเอียด
 
